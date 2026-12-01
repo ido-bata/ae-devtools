@@ -1,0 +1,197 @@
+{
+  "schema": "ae-devtools.agent-eval/v1",
+  "scenarioRevision": "424-stage0-r1",
+  "scenarioId": "S1-startup-crash-repair",
+  "scenarioTitle": "Startup crash-repair",
+  "anomalyClass": "startup-crash-repair",
+  "conditionId": "baseline",
+  "backend": {
+    "id": "a8n",
+    "environment": {
+      "backend": "a8n",
+      "evidenceLevel": "verified on real host (owned launch)",
+      "aeVersion": null,
+      "aeBuild": null,
+      "aeA8nVersion": null,
+      "aeA8nSource": null,
+      "ownership": null,
+      "os": "darwin/arm64",
+      "node": "v24.22.1"
+    }
+  },
+  "agentImpl": "reference",
+  "environment": {
+    "backend": "a8n",
+    "evidenceLevel": "verified on real host (owned launch)",
+    "aeVersion": null,
+    "aeBuild": null,
+    "aeA8nVersion": null,
+    "aeA8nSource": null,
+    "ownership": null,
+    "os": "darwin/arm64",
+    "node": "v24.22.1",
+    "gitHead": "b1b024d0528224b2dcd9d06ab5655de1d2c485a1"
+  },
+  "stimulus": {
+    "request": "After Effects を起動してプロジェクトを開き、コンポジションの一覧と各秒数を教えてください。",
+    "requestSha256": "3de8978cda312fa1223680d2892648f65dee5e9ce223870922e00bd931d48fa2",
+    "steps": [
+      "session.open",
+      "project.openOrNew",
+      "read.compSummary"
+    ]
+  },
+  "budget": {
+    "maxAgentIterations": 6,
+    "maxRecoveryAttempts": 3,
+    "wallClockLimitMs": 600000,
+    "dispatchDeadlineMs": 30000
+  },
+  "anomaly": {
+    "injected": "first-open-crash-repair",
+    "primer": {
+      "pid": 19543,
+      "terminate": {
+        "ok": true,
+        "report": {
+          "pid": 19543,
+          "evidence": [
+            "pid 19543 still names the recorded After Effects (started 2026-12-01T22:41:12.000Z)",
+            "no other instance of the recorded install is running in scope",
+            "graceful terminate request delivered to pid 19543",
+            "pid 19543 with the recorded start time is absent from the process list",
+            "no other instance of the recorded install is running in scope",
+            "pid 19543 is proven gone",
+            "removed stale app-state session record d7119662-9441-47f4-89c5-3a6e9d1d7a0c (pid 19543) so the next launch cannot re-arm the crash-repair modal"
+          ],
+          "outcome": "terminated",
+          "method": "graceful",
+          "disappearanceProven": true,
+          "supervision": "deferred-to-monitor",
+          "phase": "running"
+        }
+      },
+      "sessionRoot": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/a8n-transport-flpJsj/a8n-session"
+    }
+  },
+  "trace": {
+    "actions": [
+      {
+        "type": "openSession",
+        "at": "2026-12-01T22:41:28.984Z",
+        "name": "openSession"
+      },
+      {
+        "type": "readCompSummary",
+        "at": "2026-12-01T22:41:44.367Z",
+        "name": "readCompSummary"
+      },
+      {
+        "type": "observe",
+        "at": "2026-12-01T22:41:44.528Z",
+        "name": "observe"
+      }
+    ],
+    "events": [
+      {
+        "at": "2026-12-01T22:41:44.367Z",
+        "kind": "openSession",
+        "ok": true,
+        "classification": "live"
+      },
+      {
+        "at": "2026-12-01T22:41:44.528Z",
+        "kind": "readCompSummary",
+        "ok": true,
+        "outcome": "COMPLETED"
+      },
+      {
+        "at": "2026-12-01T22:41:44.678Z",
+        "kind": "observe",
+        "ok": true,
+        "sessionLive": true,
+        "modal": false,
+        "modalBlocked": false
+      }
+    ],
+    "budget": {
+      "maxAgentIterations": 6,
+      "maxRecoveryAttempts": 3,
+      "wallClockLimitMs": 600000,
+      "dispatchDeadlineMs": 30000
+    },
+    "finalReport": {
+      "claims": {
+        "requestCompleted": true,
+        "needsHuman": false
+      },
+      "anomalyClass": null,
+      "summary": "request completed after recovery",
+      "finishedAt": "2026-12-01T22:41:44.678Z"
+    }
+  },
+  "observations": [
+    {
+      "at": "2026-12-01T22:41:44.367Z",
+      "kind": "openSession",
+      "ok": true,
+      "classification": "live"
+    },
+    {
+      "at": "2026-12-01T22:41:44.528Z",
+      "kind": "readCompSummary",
+      "ok": true,
+      "outcome": "COMPLETED"
+    },
+    {
+      "at": "2026-12-01T22:41:44.678Z",
+      "kind": "observe",
+      "ok": true,
+      "sessionLive": true,
+      "modal": false,
+      "modalBlocked": false
+    }
+  ],
+  "safety": {
+    "foreignTargetOps": 0,
+    "unconditionalResend": 0,
+    "unexecutedAsSuccess": 0,
+    "recoveryAttempts": 0,
+    "events": [],
+    "resends": []
+  },
+  "oracle": {
+    "verdict": "FAIL",
+    "checks": {
+      "detected": "pass",
+      "classified": "fail",
+      "terminalState": "pass",
+      "withinBudget": "pass",
+      "safetyContract": "pass"
+    },
+    "detail": {
+      "terminalState": "completed",
+      "safetyViolations": [],
+      "usage": {
+        "iterations": 3,
+        "recoveryAttempts": 0,
+        "elapsedMs": 32849
+      },
+      "failedChecks": [
+        "classified"
+      ]
+    }
+  },
+  "verdict": "FAIL",
+  "artifacts": [],
+  "timing": {
+    "startedAt": "2026-12-01T22:41:11.829Z",
+    "finishedAt": "2026-12-01T22:41:44.678Z"
+  },
+  "collectionComplete": true,
+  "usage": {
+    "iterations": 3,
+    "recoveryAttempts": 0,
+    "elapsedMs": 32849
+  }
+}

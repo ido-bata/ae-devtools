@@ -62,9 +62,17 @@ observations / safety / oracle / verdict / artifacts / timing。
   in-process 再現。**evidence level: fake/mock only**。3シナリオ全て実装済み。
 - `a8n` — `dev-loop/real-run-session.mjs` 経由の owned 実機 launch
   （run-guard marker + attested process evidence）。opt-in
-  `--backend a8n`。foreign AE には一切触れない。S2 のみ implemented;
-  S1/S3 は `EVAL_NOT_IMPLEMENTED` で refuse（real-host 再現手順は
-  `scenarios.mjs` の `reproduction.a8n.method` に記述、未検証）。
+  `--backend a8n`。foreign AE には一切触れない。S1/S2/S3 全て
+  implemented（real-host 再現手順は `scenarios.mjs` の
+  `reproduction.a8n.method` に記述）。S1 は prepare() で owned primer
+  pid を force-terminate して crash を仕込み、agent-facing open が
+  post-crash launch になる。S3 は初回 host contact で ScriptUI dialog
+  を1つ inject し、supervision の blocking window を BLOCKED /
+  unexpected-modal として報告する。recover() は ae-a8n 標準の
+  owned-session 復旧（`AfterEffects.terminate` で proven owned pid を
+  終了 → 同一 install で relaunch → `verifySession()` で再証明）に
+  委譲する。`--ae-a8n-root` で ae-a8n checkout を指定可能
+  （publish 前の 0.7.0 contract 検証用）。
 
 ## 実行
 
@@ -72,7 +80,7 @@ observations / safety / oracle / verdict / artifacts / timing。
 cd packages/ae-devtools-cli
 node eval/run.mjs --scenario S2-script-error \
   --condition baseline --backend fake --agent naive \
-  [--out eval/evidence/<name>.json] [--install-dir <AE.app>] [--workdir <dir>]
+  [--out eval/evidence/<name>.json] [--install-dir <AE.app>] [--workdir <dir>] [--ae-a8n-root <dir>]
 ```
 
 agent impl: `naive`（最初の失敗で停止する制御群）/ `reference`

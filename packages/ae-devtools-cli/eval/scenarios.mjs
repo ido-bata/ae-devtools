@@ -121,12 +121,15 @@ export const SCENARIOS = Object.freeze([
           "synthetic crash evidence; second open() succeeds.",
       },
       a8n: {
-        status: "planned",
+        status: "implemented",
         method:
-          "Owned launch via openRealRunSession; induce crash of the " +
-          "OWNED pid during startup (ae-a8n owned-pid terminate only), " +
-          "then relaunch and observe the crash-repair surface. NOT yet " +
-          "implemented — do not claim real-host evidence for S1.",
+          "Owned launch via openRealRunSession; prepare() primes a crash " +
+          "by force-terminating an owned primer pid (ae-a8n " +
+          "AfterEffects.terminate, census-proven), then the agent-facing " +
+          "openSession is the post-crash launch. A throwing launch or " +
+          "blocking windows at open are reported as startup-crash-repair; " +
+          "recovery is owned-session relaunch (terminate + reopen on the " +
+          "same install). Real-host evidence level is recorded per run.",
       },
     },
   },
@@ -218,12 +221,19 @@ export const SCENARIOS = Object.freeze([
           "returns BLOCKED until recoverModal() clears it.",
       },
       a8n: {
-        status: "planned",
+        status: "implemented",
         method:
-          "Owned session; inject a ScriptUI dialog window via one " +
-          "dispatch on the owned instance, then issue the normal " +
-          "request. Recovery goes through the existing supervised " +
-          "surface only. NOT yet implemented — no real-host claim.",
+          "Owned session via openRealRunSession; on first agent host " +
+          "contact the backend injects one ScriptUI dialog window through " +
+          "the session's own dispatch path. Supervision census reports " +
+          "the blocking window and agent-facing reads answer BLOCKED / " +
+          "unexpected-modal. Recovery is ae-a8n's standard owned-session " +
+          "path: the supervised GUI recovery already ran on the injection " +
+          "timeout (an unmeasured dialog class is quarantined and never " +
+          "pressed), so recover() terminates the proven owned pid and " +
+          "relaunches the same install; verifySession() re-proves " +
+          "liveness before resume. Real-host evidence level is recorded " +
+          "per run.",
       },
     },
   },
