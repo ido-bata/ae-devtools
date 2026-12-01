@@ -29,6 +29,7 @@ import { createSurfaceGuard } from "../dev-loop/surface-guard.mjs";
 import { lazyConsentAudit } from "../trusted-execution/consent-audit.mjs";
 import { recordsFromExecuteResult, buildPublishPlan } from "./diagnostics.mjs";
 import { PANEL_MUTATING_ACTIONS } from "../dev-loop/gui-panel.mjs";
+import { WORKSPACE_MUTATING_ACTIONS } from "../dev-loop/gui-workspace.mjs";
 import { buildAttachConfig, writeLaunchJson } from "../vscode-debugger/src/gen.mjs";
 import { validateLaunchJson, hasErrors } from "../vscode-debugger/src/schema.mjs";
 import { runPreflight } from "../vscode-debugger/src/preflight.mjs";
@@ -338,6 +339,43 @@ export function createController(options = {}) {
         return uiDeclined(`panel '${action}' consent declined`);
       }
       return tool("ae_panel", { action, locator, size, consent: "grant" });
+    },
+
+    /**
+     * ae-a8n workspace surface (Issue #438 / ae-a8n#345): observe /
+     * listWorkspaces / switchTo / arrange / verifyRestore / capabilities
+     * via the ae_workspace MCP tool — the same dev-loop/gui-workspace.mjs
+     * adapter the CLI uses. NOT a registry dispatch: it never crosses
+     * runOperation; ae-a8n's workspaceMutationGate and UNKNOWN-hold
+     * rules apply host-side (switchTo is permitted on the cleared
+     * menu-invoke class; arrange reports unsupported until the drag
+     * vehicle lands). One UI consent confirm gates every action —
+     * even read-only ones lazily open a session that can launch AE;
+     * mutating actions are modal and named as GUI mutations.
+     */
+    async workspace({ action, name, request, expected } = {}) {
+      if (typeof action !== "string" || action.length === 0) {
+        return {
+          schema: EXTENSION_SCHEMA,
+          status: "refused",
+          stage: "adapter",
+          reason: "USAGE",
+          detail: "ae-devtools.workspace requires an action (capabilities|observe|listWorkspaces|switchTo|arrange|verifyRestore)",
+          dispatched: false,
+        };
+      }
+      const mutating = WORKSPACE_MUTATING_ACTIONS.includes(action);
+      const consent = await ui.confirm({
+        title: `Workspace ${action} on ${sessionKind} session?`,
+        detail: mutating
+          ? `'${action}' MUTATES After Effects GUI workspace state (ae-a8n workspaceMutationGate applies host-side). Evidence level is NOT upgraded by this command.`
+          : `'${action}' observes the ae-a8n workspace surface. Opening the session can launch AE; evidence level is NOT upgraded by this command.`,
+        modal: true,
+      });
+      if (!consent) {
+        return uiDeclined(`workspace '${action}' consent declined`);
+      }
+      return tool("ae_workspace", { action, name, request, expected, consent: "grant" });
     },
 
     /**

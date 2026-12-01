@@ -18,6 +18,7 @@
     "onCommand:ae-devtools.execute",
     "onCommand:ae-devtools.verify",
     "onCommand:ae-devtools.panel",
+    "onCommand:ae-devtools.workspace",
     "onCommand:ae-devtools.sessionStatus",
     "onCommand:ae-devtools.supervision",
     "onCommand:ae-devtools.debug.setup",
@@ -48,6 +49,11 @@
       {
         "command": "ae-devtools.panel",
         "title": "AE DevTools: Panel (identify/measure/resize/capture)",
+        "category": "AE DevTools"
+      },
+      {
+        "command": "ae-devtools.workspace",
+        "title": "AE DevTools: Workspace (observe/switch/arrange)",
         "category": "AE DevTools"
       },
       {

@@ -1,0 +1,242 @@
+{
+  "schema": "ae-devtools.workspace/v1",
+  "action": "listWorkspaces",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T21:24:05.178Z",
+  "status": "ok",
+  "result": [
+    {
+      "title": "すべてのパネル",
+      "path": [
+        10,
+        1,
+        1
+      ],
+      "enabled": true,
+      "check": "checked",
+      "persisted": false
+    },
+    {
+      "title": "アニメーション",
+      "path": [
+        10,
+        1,
+        2
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "エッセンシャルグラフィックス",
+      "path": [
+        10,
+        1,
+        3
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "エフェクト",
+      "path": [
+        10,
+        1,
+        4
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "カラー",
+      "path": [
+        10,
+        1,
+        5
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "テキスト",
+      "path": [
+        10,
+        1,
+        6
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "デフォルト",
+      "path": [
+        10,
+        1,
+        7
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "ドッキングなし",
+      "path": [
+        10,
+        1,
+        8
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "ペイント",
+      "path": [
+        10,
+        1,
+        9
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "モーショントラッキング",
+      "path": [
+        10,
+        1,
+        10
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "ライブラリ",
+      "path": [
+        10,
+        1,
+        11
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "レビュー",
+      "path": [
+        10,
+        1,
+        12
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "学習",
+      "path": [
+        10,
+        1,
+        13
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "小さい画面",
+      "path": [
+        10,
+        1,
+        14
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "最小構成",
+      "path": [
+        10,
+        1,
+        15
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "標準",
+      "path": [
+        10,
+        1,
+        16
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "「すべてのパネル」を保存されたレイアウトにリセット",
+      "path": [
+        10,
+        1,
+        18
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "このワークスペースへの変更を保存",
+      "path": [
+        10,
+        1,
+        19
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "新規ワークスペースとして保存...",
+      "path": [
+        10,
+        1,
+        20
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    },
+    {
+      "title": "ワークスペースを編集...",
+      "path": [
+        10,
+        1,
+        22
+      ],
+      "enabled": true,
+      "check": "unknown",
+      "persisted": false
+    }
+  ],
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

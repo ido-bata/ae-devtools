@@ -39,6 +39,7 @@ import {
 } from "../dev-loop/supervision.mjs";
 import { sessionDirFor } from "../a8n-transport/supervision.mjs";
 import { panelAct, validatePanelArgs, PANEL_ACTIONS, PANEL_SCHEMA } from "../dev-loop/gui-panel.mjs";
+import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS, WORKSPACE_SCHEMA } from "../dev-loop/gui-workspace.mjs";
 
 export const MCP_SCHEMA = "ae-devtools.mcp/v1";
 
@@ -133,6 +134,23 @@ export const TOOLS = [
           description: "PanelLocator for identify/measure/resize/restore/capture — at least one of title/titleMatch/role/subrole/windowNumber",
         },
         size: { ...OBJECT, description: "resize only: {width, height} in points" },
+        consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
+      },
+      required: ["action", "consent"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ae_workspace",
+    description:
+      "Operate the ae-a8n workspace surface (ae.workspace / ae.workspaceCapabilities) — capabilities, observe, listWorkspaces, switchTo(name), arrange(request), verifyRestore(expected). NOT a registry op: never crosses runOperation/ExtendScript; ae-a8n's workspaceMutationGate and UNKNOWN-hold rules apply host-side (switchTo permitted on the cleared menu-invoke class; arrange refuses unsupported until the drag vehicle lands). Requires consent:\"grant\" for every action — even read-only actions lazily open the session (which can launch AE). Returns ae-devtools.workspace/v1 with status ok/unavailable/unsupported/refused/error and nextActions — WorkspaceError codes and A8N-UNK-001 pass through verbatim; UNKNOWN outcomes are never retried.",
+    inputSchema: {
+      ...OBJECT,
+      properties: {
+        action: { ...STRING, description: "capabilities | observe | listWorkspaces | switchTo | arrange | verifyRestore", enum: [...WORKSPACE_ACTIONS] },
+        name: { ...STRING, description: "switchTo only: workspace name from listWorkspaces" },
+        request: { ...OBJECT, description: "arrange only: arrange request object per ae-a8n contract" },
+        expected: { ...OBJECT, description: "verifyRestore only: expected state object (a prior observe() result)" },
         consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
       },
       required: ["action", "consent"],
@@ -487,6 +505,33 @@ export async function callTool(name, args = {}, ctx = {}) {
         schema: MCP_SCHEMA,
         session: sessionBlock(session),
         panel: { schema: PANEL_SCHEMA, ...payload },
+      }, payload.status !== "ok");
+    }
+    case "ae_workspace": {
+      if (args.consent !== "grant") {
+        return toolResult(consentRefusal(`ae_workspace('${args.action ?? "?"}')`, args.consent), true);
+      }
+      // Validate action input BEFORE getSession — malformed args must
+      // never open/launch a session just to discover a usage error.
+      let validated;
+      try {
+        validated = validateWorkspaceArgs(typeof args.action === "string" ? args.action : "", {
+          name: args.name,
+          request: args.request,
+          expected: args.expected,
+        });
+      } catch (error) {
+        return toolResult({ schema: MCP_SCHEMA, error: String(error?.message ?? error) }, true);
+      }
+      const session = await ctx.getSession();
+      const payload = await workspaceAct(session, {
+        action: args.action,
+        ...validated,
+      });
+      return toolResult({
+        schema: MCP_SCHEMA,
+        session: sessionBlock(session),
+        workspace: { schema: WORKSPACE_SCHEMA, ...payload },
       }, payload.status !== "ok");
     }
     default:

@@ -29,8 +29,8 @@ never presented as real-host verification.**
   opener.
 
 The session is opened lazily on the first consented `ae_execute`/
-`ae_verify`/`ae_panel`, shared for the server lifetime, and closed on
-stdin EOF / SIGINT / SIGTERM.
+`ae_verify`/`ae_panel`/`ae_workspace`, shared for the server lifetime,
+and closed on stdin EOF / SIGINT / SIGTERM.
 
 `ae_panel` (Issue #436 / ae-a8n#343) exposes the ae-a8n GUI panel
 surface — `capabilities`/`identify`/`measure`/`resize`/`restore`/`capture`
@@ -41,6 +41,16 @@ UNKNOWN-hold rules apply host-side, and the tool returns
 `refused`/`error` statuses plus `nextActions`. `consent:"grant"` is
 required for every action — even read-only ones lazily open a session
 that can launch AE.
+
+`ae_workspace` (Issue #438 / ae-a8n#345) exposes the ae-a8n workspace
+surface — `capabilities`/`observe`/`listWorkspaces`/`switchTo(name)`/
+`arrange(request)`/`verifyRestore(expected)` — directly on the session
+host, never through the JSX registry. It is not a registry op: ae-a8n's
+`workspaceMutationGate` and UNKNOWN-hold rules apply host-side
+(`switchTo` is permitted on the cleared menu-invoke class; `arrange`
+reports `unsupported` until the drag vehicle lands), and the tool
+returns `ae-devtools.workspace/v1` with the same honest status +
+`nextActions` contract. `consent:"grant"` is required for every action.
 
 ## Protocol
 

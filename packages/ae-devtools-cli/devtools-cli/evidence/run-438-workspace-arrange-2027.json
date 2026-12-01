@@ -1,0 +1,28 @@
+{
+  "schema": "ae-devtools.workspace/v1",
+  "action": "arrange",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T21:24:37.720Z",
+  "status": "error",
+  "error": {
+    "name": "WorkspaceError",
+    "code": "unsupported",
+    "message": "no drag vehicle is wired for workspace arrange; the B-IME mouse-drag poster (specs/ime-input/spec.md §6) is not implemented in this slice — the contract and its tests run against injected fakes"
+  },
+  "nextActions": [
+    "this workspace capability is not available on the current platform/session — check action 'capabilities' for per-op support and reasons (e.g. arrange needs the unimplemented drag vehicle)"
+  ],
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}
