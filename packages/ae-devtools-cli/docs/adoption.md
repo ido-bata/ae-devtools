@@ -45,11 +45,12 @@ ae-a8n#102。#103 extension prelude / #105 LaunchServices 修正を祖先に持�
 | `ae-devtools execute <op> --session fake --consent grant` | fake session で dispatch | 不要（fake evidence） |
 | `ae-devtools execute <op> --session a8n --consent grant` | owned AE session で dispatch | 必要 |
 | `ae-devtools verify` | 実行後 read-back | session に依存 |
+| `ae-devtools panel <action> --locator <json> [--size <json>] --consent grant` | ae-a8n GUI panel surface（identify/measure/resize/restore/capture/capabilities）。registry dispatch ではなく session の ae-a8n host に直接到達。ae-a8n ≥0.7.0 が必要（Issue #436） | session に依存（fake は `unavailable` を正直に返す） |
 | `jsx-toolchain check <file\|dir>` | tsc --noEmit + AE ambient 型 | 不要 |
 | `jsx-toolchain lint <file>` | ES3 非互換構文 lint | 不要 |
 | `jsx-toolchain build-project <entry> -o dist` | TS→ES3 JSX + sourcemap | 不要 |
 | `jsx-toolchain resolve <outdir> <line> <col>` | JSX位置→TS位置 | 不要 |
-| `ae-devtools-mcp`（MCP stdio server） | `ae_discover` / `ae_inspect` / `ae_execute` / `ae_verify` を MCP tool として公開 | fake session は不要 |
+| `ae-devtools-mcp`（MCP stdio server） | `ae_discover` / `ae_inspect` / `ae_execute` / `ae_verify` / `ae_session` / `ae_supervision` / `ae_panel` を MCP tool として公開 | fake session は不要 |
 | `ae-devtools-recover evidence --since <ISO> --out <dir>` | crash evidence（`.ips` / Sentry envelope）収集 + 相関付け | 不要（read-only） |
 | `ae-devtools-recover observe/recover/verify-exit` | GUI 観測・timeout recovery・exit 検証 | 必要 + ae-a8n #109/#111 build |
 | `ae-devtools-cep scaffold <args>` | CEP extension プロジェクト scaffold 生成 | 不要 |

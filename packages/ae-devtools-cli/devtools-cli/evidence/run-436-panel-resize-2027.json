@@ -1,0 +1,56 @@
+{
+  "schema": "ae-devtools.panel/v1",
+  "action": "resize",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T21:01:12.333Z",
+  "status": "ok",
+  "result": {
+    "target": {
+      "pid": 80875,
+      "surface": {
+        "kind": "window",
+        "windowIndex": 1,
+        "windowNumber": 14800,
+        "locator": {
+          "titleMatch": "contains",
+          "title": "プロジェクト"
+        },
+        "frame": {
+          "x": 80,
+          "y": 60,
+          "width": 700,
+          "height": 500
+        },
+        "state": {
+          "onScreen": true,
+          "occluded": "full"
+        },
+        "attribution": "owned"
+      },
+      "resolvedAt": "2026-12-01T21:01:12.333Z"
+    },
+    "frame": {
+      "x": 80,
+      "y": 60,
+      "width": 700,
+      "height": 500
+    },
+    "readback": null,
+    "readbackSource": "os-only",
+    "matchesRequested": true,
+    "observedAt": "2026-12-01T21:01:12.333Z"
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "schema": "ae-devtools.panel/v1",
+  "action": "capabilities",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T20:53:29.428Z",
+  "status": "ok",
+  "result": {
+    "platform": "darwin",
+    "identify": {
+      "support": "implemented",
+      "verification": "verified on real host",
+      "reason": "resolves through the window-ops AXUIElement enumeration (AXWindows/AXChildren + census attribution), the path #357 proved reaches real AE panels — the System Events enumeration this replaced returned almost nothing on AE. Requires the app to have been frontmost at least once for AX windows to vend (#406); a never-activated instance honestly reports not-found"
+    },
+    "measure": {
+      "support": "implemented",
+      "verification": "verified on real host",
+      "reason": "OS geometry readback verified on real host (#358); the in-AE channel (ScriptUI Window.size) needs a host-side extension and is not wired yet — readbackSource reports that honestly"
+    },
+    "resize": {
+      "support": "implemented",
+      "verification": "verified on real host",
+      "reason": "mutate-gui class permitted by panelMutationGate() under the #358 A-SAFETY class decision (docs/gui-supervision-safety-gates.md §panel mutation): the direct-AX `AXUIElementSetAttributeValue` vehicle via the window-ops `act` path, behind owned attribution + GUI lease + in-session identity re-verify. Verified end-to-end on owned AE 2027 (docs/evidence/realhost-2026-11-27/): resize → measure → restore on a real ScriptUI palette. Requires the AX window enumeration, which AE only vends after the app has been frontmost at least once (#406/#357)"
+    },
+    "restore": {
+      "support": "implemented",
+      "verification": "verified on real host",
+      "reason": "same mutate-gui class and vehicle as resize: permitted by panelMutationGate() under the #358 A-SAFETY class decision (docs/gui-supervision-safety-gates.md §panel mutation) — the direct-AX `AXUIElementSetAttributeValue` set back to the frame first resolved by the handle, behind owned attribution + GUI lease + in-session identity re-verify. Verified end-to-end on owned AE 2027 (docs/evidence/realhost-2026-11-27/): resize → measure → restore on a real ScriptUI palette"
+    },
+    "captureRegion": {
+      "support": "implemented",
+      "verification": "automated test",
+      "reason": "screencapture -R is wired but unverified on a real host; point-vs-pixel scale is recorded per artifact"
+    },
+    "captureWindow": {
+      "support": "implemented",
+      "verification": "automated test",
+      "reason": "screencapture -l by CGWindowID is wired but unverified on a real host"
+    },
+    "dockedRegion": {
+      "support": "partial",
+      "verification": "automated test",
+      "reason": "observe-class pane walk is implemented for macOS (#361, ae.dockedPane): bounded AX subtree walk, axPath re-resolution and row enumeration. What AE's AX tree actually exposes for docked panes is unverified on a real host; resize/capture of a docked region remain unsupported because it is not a window"
+    },
+    "inAeReadback": {
+      "support": "unsupported",
+      "verification": "implemented",
+      "reason": "requires a host-side script extension (e.g. ScriptUI Window.size); measure() reports readbackSource honestly until then"
+    }
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

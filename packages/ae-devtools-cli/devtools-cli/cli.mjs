@@ -27,6 +27,12 @@
  *   node cli.mjs supervision [--session-root <dir> | --workdir <dir> |
  *                 --run-id <id>] [--wait-ms <n>] [--wait-phases <csv>]
  *                 — read-only ae-a8n supervision status (Issue #409)
+ *   node cli.mjs panel <capabilities|identify|measure|resize|restore|capture>
+ *                 [--locator '<json>'] [--size '<json>'] --consent grant
+ *                 [same session flags] [--out <evidence.json>]
+ *                 — ae-a8n GUI panel surface (Issue #436 / ae-a8n#343);
+ *                 NOT a registry dispatch: reaches ae.panel directly on
+ *                 the session host. Consent is required for every action.
  *
  * Failure diagnostics (Issue #103): a failed/refused execute or verify
  * adds an additive `diagnostics` block to the evidence record —
@@ -104,6 +110,7 @@ import { beginRun, markSession, endRun, listRuns, reapRun, recordRequestEvent, n
 import { buildFailureDiagnostics, runDiagnose } from "./diagnostics.mjs";
 import { failureOutcome, normalizedOutcome, isUnknownOutcome } from "../dev-loop/outcomes.mjs";
 import { awaitSupervisionClassification, guardedSupervisionSnapshot, attachedTargetGuardVerdict } from "../dev-loop/supervision.mjs";
+import { panelAct, validatePanelArgs, PANEL_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import {
   supervisionReport,
   supervisionSnapshot,
@@ -680,8 +687,137 @@ async function main() {
       emit(payload ?? { schema: "ae-devtools.cli.error/v1", code: "NO_RESULT" });
       return code;
     }
+    case "panel": {
+      // ae-a8n panel surface (Issue #436 / ae-a8n#343): NOT a registry
+      // dispatch — panelAct reaches ae.panel directly on the session's
+      // ae-a8n host. Consent is required for EVERY action (even
+      // read-only ones lazily open a session that can launch AE);
+      // resize/restore additionally pass through ae-a8n's own
+      // panelMutationGate on the host side.
+      const action = rest[0];
+      if (!action || !PANEL_ACTIONS.includes(action)) {
+        emit({ error: `usage: panel <${PANEL_ACTIONS.join("|")}> [--locator json] [--size json] [--consent grant] [session/cleanup flags]` });
+        return 2;
+      }
+      if (flags.consent !== "grant") {
+        emit({
+          schema: "ae-devtools.panel/v1",
+          status: "refused",
+          stage: "consent",
+          reason: "CONSENT_NOT_GRANTED",
+          detail: `panel '${action}' requires --consent grant; got ${JSON.stringify(flags.consent ?? null)}. Default is deny — this refusal happened before any session was opened.`,
+          dispatched: false,
+        });
+        return 2;
+      }
+      const parseJsonFlag = (name) => {
+        if (typeof flags[name] !== "string") return { ok: true, value: undefined };
+        try { return { ok: true, value: JSON.parse(flags[name]) }; }
+        catch { return { ok: false }; }
+      };
+      const locatorArg = parseJsonFlag("locator");
+      if (!locatorArg.ok) {
+        emit({ schema: "ae-devtools.cli.error/v1", code: "USAGE", message: "--locator is not valid JSON" });
+        return 2;
+      }
+      const sizeArg = parseJsonFlag("size");
+      if (!sizeArg.ok) {
+        emit({ schema: "ae-devtools.cli.error/v1", code: "USAGE", message: "--size is not valid JSON" });
+        return 2;
+      }
+      // Pre-validate action input BEFORE the run marker / session open —
+      // a malformed locator or missing size must never launch AE just
+      // to discover a usage error (same discipline as --project-file).
+      let validated;
+      try {
+        validated = validatePanelArgs(action, { locator: locatorArg.value, size: sizeArg.value });
+      } catch (e) {
+        emit({ schema: "ae-devtools.cli.error/v1", code: e.code ?? "USAGE", message: String(e?.message ?? e) });
+        return 2;
+      }
+      const sessionKind = flags.session ?? "fake";
+      if (sessionKind !== "fake" && sessionKind !== "a8n" && sessionKind !== "a8n-attached") {
+        emit({ schema: "ae-devtools.cli.error/v1", code: "USAGE", message: `unknown --session '${flags.session}' (fake|a8n|a8n-attached)` });
+        return 2;
+      }
+      const guard = await beginRun({
+        dir: RUNS_DIR, sessionKind, argv: [cmd, ...rest], surface: "cli",
+      });
+      state.guard = { dir: RUNS_DIR, runId: guard.runId };
+      let code = 2;
+      let payload;
+      try {
+        state.session = await openSession(flags, allowMutationOps);
+        markSession(RUNS_DIR, guard.runId, state.session);
+        noteSessionProcess(RUNS_DIR, guard.runId, state.session.processEvidence ?? {});
+        let panel;
+        let usageFailed = false;
+        try {
+          panel = await panelAct(state.session, {
+            action,
+            locator: validated.locator,
+            size: validated.size,
+          });
+        } catch (e) {
+          usageFailed = true;
+          panel = {
+            schema: "ae-devtools.panel/v1",
+            status: "error",
+            error: { name: "UsageError", code: "USAGE", message: String(e?.message ?? e) },
+            nextActions: [],
+            dispatched: false,
+          };
+        }
+        payload = {
+          ...panel,
+          session: {
+            ...(state.session.meta ?? {}),
+            kind: state.session.kind,
+            evidenceLevel: state.session.evidenceLevel,
+            ownership: state.session.ownership?.kind ?? state.session.meta?.ownership ?? null,
+          },
+          at: new Date().toISOString(),
+        };
+        code = usageFailed ? 2 : panel.status === "ok" ? 0 : 1;
+      } catch (e) {
+        payload = {
+          schema: "ae-devtools.cli.error/v1",
+          runId: guard.runId,
+          code: e.code ?? "CLI_ERROR",
+          message: String(e?.message ?? e),
+        };
+        code = 2;
+        if (!state.session && state.guard) {
+          endRun(RUNS_DIR, guard.runId, "open-failed");
+          state.guard = null;
+        }
+      }
+      const cleanupResult = await cleanup();
+      if (payload && typeof payload === "object") {
+        payload.cleanup = {
+          attempted: cleanupResult.attempted,
+          ok: cleanupResult.ok,
+          error: cleanupResult.error,
+          quit: cleanupResult.result?.quit ?? null,
+        };
+      }
+      if (typeof flags.out === "string" && payload) {
+        try {
+          writeFileSync(flags.out, JSON.stringify(payload, null, 2));
+          try { attachEvidence(RUNS_DIR, guard.runId, { file: resolve(flags.out) }); } catch { /* marker link is best-effort */ }
+        } catch (e) {
+          process.stderr.write(`warning: could not write --out ${flags.out}: ${e.message}\n`);
+        }
+      }
+      if (cleanupResult.ok === false) {
+        process.stderr.write(`warning: session cleanup failed: ${cleanupResult.error}\n`);
+        code = cleanupResult.attempted ? 3 : code;
+      }
+      emit(payload ?? { schema: "ae-devtools.cli.error/v1", code: "NO_RESULT" });
+      return code;
+    }
     default:
-      process.stderr.write("usage: cli.mjs <doctor|discover|inspect|execute|verify|runs|reap|diagnose|supervision> ...\n");
+      process.stderr.write("usage: cli.mjs <doctor|discover|inspect|execute|verify|runs|reap|diagnose|supervision|panel> ...\n");
       return 2;
   }
 }

@@ -1254,4 +1254,68 @@ t("supervision --wait-ms is bounded: running phase times out honestly", () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+// ---- panel command (Issue #436 / ae-a8n#343) ----
+
+t("panel refuses without --consent grant before any session opens", () => {
+  const r = run(["panel", "identify", "--locator", '{"title":"Project"}', "--session", "fake"]);
+  assert.equal(r.code, 2);
+  assert.equal(r.body.schema, "ae-devtools.panel/v1");
+  assert.equal(r.body.status, "refused");
+  assert.equal(r.body.reason, "CONSENT_NOT_GRANTED");
+  assert.equal(r.body.dispatched, false);
+});
+
+t("panel on fake session reports unavailable honestly (no ae-a8n host)", () => {
+  const r = run(["panel", "identify", "--locator", '{"title":"Project"}', "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.schema, "ae-devtools.panel/v1");
+  assert.equal(r.body.status, "unavailable");
+  assert.equal(r.body.dispatched, false);
+  assert.equal(r.body.session.kind, "fake");
+  assert.equal(r.body.session.evidenceLevel, "fake/mock only");
+  assert.ok(Array.isArray(r.body.nextActions) && r.body.nextActions.length > 0);
+  assert.ok(r.body.cleanup, "panel runs still settle session cleanup");
+});
+
+t("panel capabilities on fake session is unavailable, not a fabricated catalog", () => {
+  const r = run(["panel", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.status, "unavailable");
+});
+
+t("panel usage errors refuse BEFORE session open (bad action / locator / size)", () => {
+  const badAction = run(["panel", "bogus", "--consent", "grant"]);
+  assert.equal(badAction.code, 2);
+  assert.match(badAction.body.error, /usage: panel/);
+
+  // Missing/empty/malformed locator and missing resize size are usage
+  // errors — validated pre-flight so they never open a session.
+  const noLocator = run(["panel", "identify", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noLocator.code, 2);
+  assert.equal(noLocator.body.code, "USAGE");
+  assert.match(noLocator.body.message, /locator must be an object/);
+
+  const badLocatorJson = run(["panel", "identify", "--locator", "{oops", "--consent", "grant"]);
+  assert.equal(badLocatorJson.code, 2);
+  assert.equal(badLocatorJson.body.code, "USAGE");
+
+  const emptyLocator = run(["panel", "identify", "--locator", "{}", "--consent", "grant"]);
+  assert.equal(emptyLocator.code, 2);
+  assert.equal(emptyLocator.body.code, "USAGE");
+  assert.match(emptyLocator.body.message, /at least one field/);
+
+  const noSize = run(["panel", "resize", "--locator", '{"title":"x"}', "--consent", "grant"]);
+  assert.equal(noSize.code, 2);
+  assert.equal(noSize.body.code, "USAGE");
+  assert.match(noSize.body.message, /size must be an object/);
+});
+
+t("panel run leaves no run marker after clean close (residue parity)", async () => {
+  freshRunsDir();
+  const r = run(["panel", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  const markers = await listRuns({ dir: RUNS_DIR });
+  assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
+});
+
 await finish("tests passed");

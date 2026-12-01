@@ -23,6 +23,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { openFakeSession } from "../devtools-cli/fake-session.mjs";
+import { createGuiPanel } from "./gui-panel.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXP = join(HERE, "..");
@@ -53,6 +54,7 @@ export async function openSession(kind = "fake", options = {}) {
     const s = openFakeSession();
     return {
       ...s, meta: s.meta ?? null, slice: null, policy: null, targetGuard: null,
+      panel: null,
       hostProjectGuard: null, hostProjectGuardRequired: false,
     };
   }
@@ -103,6 +105,11 @@ export async function openSession(kind = "fake", options = {}) {
       // runOperation immediately before each mutating dispatch. Null
       // for sessions without an attested target identity.
       targetGuard: typeof s.revalidateTarget === "function" ? s.revalidateTarget : null,
+      // ae-a8n panel surface (Issue #436 / ae-a8n#343): identifies /
+      // measures / resizes / captures GUI panels directly on the AE
+      // host object — never through the JSX registry. `available:false`
+      // when the resolved ae-a8n predates the panel API.
+      panel: createGuiPanel(s.ae),
       // Host-side project guard (Issue #385): the session-attested
       // app.project.file.fsName forwarded into runOperation, which
       // injects it into the consent-bound source. Required on the
@@ -150,6 +157,8 @@ export async function openSession(kind = "fake", options = {}) {
       slice: s,
       policy: null,
       targetGuard: null,
+      // ae-a8n panel surface — see a8n-attached above (Issue #436).
+      panel: createGuiPanel(s.ae),
       hostProjectGuard: null,
       hostProjectGuardRequired: false,
     };

@@ -28,6 +28,7 @@ import { closeSessionWithTimeout } from "../dev-loop/session-close.mjs";
 import { createSurfaceGuard } from "../dev-loop/surface-guard.mjs";
 import { lazyConsentAudit } from "../trusted-execution/consent-audit.mjs";
 import { recordsFromExecuteResult, buildPublishPlan } from "./diagnostics.mjs";
+import { PANEL_MUTATING_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { buildAttachConfig, writeLaunchJson } from "../vscode-debugger/src/gen.mjs";
 import { validateLaunchJson, hasErrors } from "../vscode-debugger/src/schema.mjs";
 import { runPreflight } from "../vscode-debugger/src/preflight.mjs";
@@ -301,6 +302,42 @@ export function createController(options = {}) {
         return uiDeclined("verify consent declined");
       }
       return withDiagnostics(await tool("ae_verify", { consent: "grant" }));
+    },
+
+    /**
+     * ae-a8n GUI panel surface (Issue #436 / ae-a8n#343): identify /
+     * measure / resize / restore / capture / capabilities via the
+     * ae_panel MCP tool — the same dev-loop/gui-panel.mjs adapter the
+     * CLI uses, so runtime facts are identical across surfaces. NOT a
+     * registry dispatch: it never crosses runOperation; ae-a8n's own
+     * panelMutationGate and UNKNOWN-hold rules apply host-side.
+     * One UI consent confirm gates every action (even read-only ones
+     * lazily open a session that can launch AE); mutating actions are
+     * modal and named as GUI mutations.
+     */
+    async panel({ action, locator, size } = {}) {
+      if (typeof action !== "string" || action.length === 0) {
+        return {
+          schema: EXTENSION_SCHEMA,
+          status: "refused",
+          stage: "adapter",
+          reason: "USAGE",
+          detail: "ae-devtools.panel requires an action (capabilities|identify|measure|resize|restore|capture)",
+          dispatched: false,
+        };
+      }
+      const mutating = PANEL_MUTATING_ACTIONS.includes(action);
+      const consent = await ui.confirm({
+        title: `Panel ${action} on ${sessionKind} session?`,
+        detail: mutating
+          ? `'${action}' MUTATES After Effects GUI panel state (ae-a8n panelMutationGate applies host-side). Evidence level is NOT upgraded by this command.`
+          : `'${action}' observes the ae-a8n GUI panel surface. Opening the session can launch AE; evidence level is NOT upgraded by this command.`,
+        modal: true,
+      });
+      if (!consent) {
+        return uiDeclined(`panel '${action}' consent declined`);
+      }
+      return tool("ae_panel", { action, locator, size, consent: "grant" });
     },
 
     /**

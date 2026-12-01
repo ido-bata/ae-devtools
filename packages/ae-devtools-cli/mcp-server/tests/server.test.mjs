@@ -133,13 +133,18 @@ test("tools/list exposes the dev-loop tools including ae_session", async () => {
   const c = makeClient();
   const res = await c.request("tools/list");
   const names = res.result.tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["ae_discover", "ae_execute", "ae_inspect", "ae_session", "ae_supervision", "ae_verify"]);
+  assert.deepEqual(names, ["ae_discover", "ae_execute", "ae_inspect", "ae_panel", "ae_session", "ae_supervision", "ae_verify"]);
   for (const t of res.result.tools) {
     assert.equal(t.inputSchema.type, "object");
     assert.ok(t.description.length > 0);
   }
   const exec = res.result.tools.find((t) => t.name === "ae_execute");
   assert.ok(exec.inputSchema.required.includes("consent"));
+  const panel = res.result.tools.find((t) => t.name === "ae_panel");
+  assert.ok(panel.inputSchema.required.includes("consent"));
+  assert.ok(panel.inputSchema.required.includes("action"));
+  assert.deepEqual(panel.inputSchema.properties.action.enum.sort(),
+    ["capabilities", "capture", "identify", "measure", "resize", "restore"].sort());
   await c.server.close();
 });
 
@@ -495,6 +500,104 @@ test("ae_verify without consent is refused the same way", async () => {
   assert.equal(payload.status, "refused");
   assert.equal(payload.reason, "CONSENT_NOT_GRANTED");
   assert.equal(calls.count, 0);
+  await c.server.close();
+});
+
+// ---- ae_panel (Issue #436 / ae-a8n#343) ----
+
+test("ae_panel without consent is refused BEFORE any session opens", async () => {
+  const { factory, calls } = countingSessionFactory();
+  const c = makeClient({ sessionFactory: factory });
+  for (const consent of [undefined, "deny"]) {
+    const { payload, isError } = toolPayload(await c.request("tools/call", {
+      name: "ae_panel",
+      arguments: { action: "identify", locator: { title: "x" }, ...(consent === undefined ? {} : { consent }) },
+    }));
+    assert.equal(isError, true);
+    assert.equal(payload.status, "refused");
+    assert.equal(payload.reason, "CONSENT_NOT_GRANTED");
+    assert.equal(payload.dispatched, false);
+  }
+  assert.equal(calls.count, 0, "denied ae_panel calls must not open a session");
+  await c.server.close();
+});
+
+test("ae_panel validates action input BEFORE opening a session", async () => {
+  const { factory, calls } = countingSessionFactory();
+  const c = makeClient({ sessionFactory: factory });
+  for (const args of [
+    { action: "bogus", consent: "grant" },
+    { action: "identify", consent: "grant" },               // missing locator
+    { action: "identify", locator: {}, consent: "grant" },  // empty locator
+    { action: "resize", locator: { title: "x" }, consent: "grant" }, // missing size
+  ]) {
+    const res = await c.request("tools/call", { name: "ae_panel", arguments: args });
+    assert.equal(res.result.isError, true);
+    assert.match(res.result.content[0].text, /locator|size|action must be one of/);
+  }
+  assert.equal(calls.count, 0, "usage errors must never open a session");
+  await c.server.close();
+});
+
+test("ae_panel on fake session reports unavailable honestly", async () => {
+  const c = makeClient();
+  const { payload, isError } = toolPayload(await c.request("tools/call", {
+    name: "ae_panel",
+    arguments: { action: "capabilities", consent: "grant" },
+  }));
+  assert.equal(isError, true);
+  assert.equal(payload.panel.schema, "ae-devtools.panel/v1");
+  assert.equal(payload.panel.status, "unavailable");
+  assert.equal(payload.panel.dispatched, false);
+  assert.equal(payload.session.kind, "fake");
+  assert.equal(payload.session.evidenceLevel, "fake/mock only");
+  assert.ok(payload.panel.nextActions.length > 0);
+  await c.server.close();
+});
+
+test("ae_panel dispatches to the session panel handle and passes PanelError through", async () => {
+  const panelHandle = {
+    available: true,
+    reason: null,
+    capabilities: async () => ({ identify: true, measure: false, resize: true, restore: true, capture: true }),
+    panel: (locator) => ({
+      identify: async () => ({ status: "identified", locator }),
+      measure: async () => { const e = new Error("held"); e.code = "A8N-UNK-001"; e.name = "UnknownScopeHoldError"; throw e; },
+      resize: async () => ({ resized: true }),
+      restore: async () => ({ restored: true }),
+      capture: async () => ({ image: { width: 1, height: 1 } }),
+    }),
+  };
+  const factory = async () => ({
+    ...fakeA8nSession(),
+    panel: panelHandle,
+  });
+  const c = makeClient({ sessionFactory: factory });
+
+  const caps = toolPayload(await c.request("tools/call", {
+    name: "ae_panel", arguments: { action: "capabilities", consent: "grant" },
+  }));
+  assert.equal(caps.isError, false);
+  assert.equal(caps.payload.panel.status, "ok");
+  assert.equal(caps.payload.panel.result.measure, false);
+  assert.equal(caps.payload.session.evidenceLevel, "verified on real host (macOS)");
+
+  const id = toolPayload(await c.request("tools/call", {
+    name: "ae_panel",
+    arguments: { action: "identify", locator: { titleMatch: "contains", title: "Project" }, consent: "grant" },
+  }));
+  assert.equal(id.isError, false);
+  assert.equal(id.payload.panel.status, "ok");
+  assert.equal(id.payload.panel.result.locator.title, "Project");
+
+  const held = toolPayload(await c.request("tools/call", {
+    name: "ae_panel",
+    arguments: { action: "measure", locator: { title: "Project" }, consent: "grant" },
+  }));
+  assert.equal(held.isError, true);
+  assert.equal(held.payload.panel.status, "error");
+  assert.equal(held.payload.panel.error.code, "A8N-UNK-001");
+  assert.match(held.payload.panel.nextActions[0], /UNKNOWN outcome holding/);
   await c.server.close();
 });
 
@@ -860,7 +963,7 @@ test("spawned server over real stdio: initialize → tools → execute → verif
     child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
 
     const list = await request("tools/list");
-    assert.equal(list.result.tools.length, 6);
+    assert.equal(list.result.tools.length, 7);
 
     const ex = await request("tools/call", {
       name: "ae_execute",

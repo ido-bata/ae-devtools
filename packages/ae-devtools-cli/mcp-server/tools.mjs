@@ -1,5 +1,6 @@
 /**
- * tools.mjs — the four dev-loop MCP tools (Issue #20, CAP051 slice).
+ * tools.mjs — the dev-loop MCP tools (Issue #20, CAP051 slice;
+ * ae_panel added for Issue #436 / ae-a8n#343).
  *
  * Thin wrappers over ../dev-loop/devloop.mjs — the ONLY
  * dispatch path is runOperation() underneath execute()/verify(). This
@@ -37,6 +38,7 @@ import {
   attachedTargetGuardVerdict,
 } from "../dev-loop/supervision.mjs";
 import { sessionDirFor } from "../a8n-transport/supervision.mjs";
+import { panelAct, validatePanelArgs, PANEL_ACTIONS, PANEL_SCHEMA } from "../dev-loop/gui-panel.mjs";
 
 export const MCP_SCHEMA = "ae-devtools.mcp/v1";
 
@@ -115,6 +117,25 @@ export const TOOLS = [
         waitMs: { type: "number", description: "Optional bounded wait (ms) for the phase to reach waitPhases; also capped by the phase deadline. 0/absent = single read." },
         waitPhases: { type: "array", items: { ...STRING }, description: "Phases to wait for when waitMs is set (default: blocked/recovering/needs-human/quarantined)" },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ae_panel",
+    description:
+      "Operate the ae-a8n GUI panel surface (ae.panel / ae.panelCapabilities) — identify, measure, resize, restore, capture panels by PanelLocator {title,titleMatch,role,subrole,windowNumber}, plus 'capabilities' for per-capability support. This is NOT a registry op: it never crosses runOperation/ExtendScript; ae-a8n's own panelMutationGate and UNKNOWN-hold rules apply on the host side. Requires consent:\"grant\" for every action — even read-only actions lazily open the session (which can launch AE). resize/restore additionally pass through ae-a8n's mutation gate. Returns ae-devtools.panel/v1 with status ok/unavailable/unsupported/refused/error and nextActions — PanelError codes and A8N-UNK-001 pass through verbatim; UNKNOWN outcomes are never retried.",
+    inputSchema: {
+      ...OBJECT,
+      properties: {
+        action: { ...STRING, description: "capabilities | identify | measure | resize | restore | capture", enum: [...PANEL_ACTIONS] },
+        locator: {
+          ...OBJECT,
+          description: "PanelLocator for identify/measure/resize/restore/capture — at least one of title/titleMatch/role/subrole/windowNumber",
+        },
+        size: { ...OBJECT, description: "resize only: {width, height} in points" },
+        consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
+      },
+      required: ["action", "consent"],
       additionalProperties: false,
     },
   },
@@ -440,6 +461,33 @@ export async function callTool(name, args = {}, ctx = {}) {
         },
         ...(wait !== null ? { wait } : {}),
       });
+    }
+    case "ae_panel": {
+      if (args.consent !== "grant") {
+        return toolResult(consentRefusal(`ae_panel('${args.action ?? "?"}')`, args.consent), true);
+      }
+      // Validate action input BEFORE getSession — a malformed locator
+      // must never open/launch a session just to discover a usage error.
+      let validated;
+      try {
+        validated = validatePanelArgs(typeof args.action === "string" ? args.action : "", {
+          locator: args.locator,
+          size: args.size,
+        });
+      } catch (error) {
+        return toolResult({ schema: MCP_SCHEMA, error: String(error?.message ?? error) }, true);
+      }
+      const session = await ctx.getSession();
+      const payload = await panelAct(session, {
+        action: args.action,
+        locator: validated.locator,
+        size: validated.size,
+      });
+      return toolResult({
+        schema: MCP_SCHEMA,
+        session: sessionBlock(session),
+        panel: { schema: PANEL_SCHEMA, ...payload },
+      }, payload.status !== "ok");
     }
     default:
       return toolResult({ schema: MCP_SCHEMA, error: `unhandled tool '${name}'` }, true);

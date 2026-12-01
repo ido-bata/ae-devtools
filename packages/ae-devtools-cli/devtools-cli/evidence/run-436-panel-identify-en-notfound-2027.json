@@ -1,0 +1,29 @@
+{
+  "schema": "ae-devtools.panel/v1",
+  "action": "identify",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T20:59:32.712Z",
+  "status": "error",
+  "error": {
+    "name": "PanelError",
+    "code": "not-found",
+    "message": "no attributed window of pid 50262 matched the locator {\"titleMatch\":\"contains\",\"title\":\"Project\"} (1 window(s) observed)",
+    "candidates": []
+  },
+  "nextActions": [
+    "refine the panel locator (title/titleMatch/role/subrole/windowNumber) — run action 'identify' with candidate locators or 'capabilities' to see what this session can resolve"
+  ],
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}
