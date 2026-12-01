@@ -9,6 +9,7 @@
 import * as vscode from "vscode";
 import { createController } from "./controller.mjs";
 import { normalizedOutcome } from "../dev-loop/outcomes.mjs";
+import { PANEL_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { diffPublishPlan } from "./diagnostics.mjs";
 
 const SEVERITY_MAP = {
@@ -129,6 +130,40 @@ async function promptOpId() {
   });
 }
 
+async function promptPanelLocator() {
+  const raw = await vscode.window.showInputBox({
+    title: "Panel locator (JSON, optional for capabilities)",
+    prompt: 'e.g. {"titleMatch":"contains","title":"Project"} — PanelLocator fields: title/titleMatch/role/subrole/windowNumber',
+    ignoreFocusOut: true,
+  });
+  if (raw === undefined || raw.trim() === "") return undefined;
+  try {
+    const v = JSON.parse(raw);
+    if (v === null || typeof v !== "object" || Array.isArray(v)) throw new Error("not an object");
+    return v;
+  } catch {
+    await vscode.window.showErrorMessage("Locator must be a JSON object; dispatch cancelled.");
+    return null;
+  }
+}
+
+async function promptPanelSize() {
+  const raw = await vscode.window.showInputBox({
+    title: "Panel size (JSON, resize only)",
+    prompt: 'e.g. {"width":400,"height":300} — points; leave empty for other actions',
+    ignoreFocusOut: true,
+  });
+  if (raw === undefined || raw.trim() === "") return undefined;
+  try {
+    const v = JSON.parse(raw);
+    if (v === null || typeof v !== "object" || Array.isArray(v)) throw new Error("not an object");
+    return v;
+  } catch {
+    await vscode.window.showErrorMessage("Size must be a JSON object; dispatch cancelled.");
+    return null;
+  }
+}
+
 async function promptArgsJson() {
   const raw = await vscode.window.showInputBox({
     title: "Operation arguments (JSON, optional)",
@@ -193,6 +228,22 @@ export async function activate(context) {
     return controller.execute({ opId, args });
   });
   reg("ae-devtools.verify", () => controller.verify());
+  reg("ae-devtools.panel", async () => {
+    const action = await vscode.window.showQuickPick(
+      [...PANEL_ACTIONS],
+      { title: "Panel action", placeHolder: "ae-a8n GUI panel surface (Issue #436)" },
+    );
+    if (!action) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "no panel action selected" };
+    const needsLocator = action !== "capabilities";
+    const locator = needsLocator ? await promptPanelLocator() : undefined;
+    if (locator === null) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "invalid locator JSON" };
+    if (needsLocator && locator === undefined) {
+      return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: `panel '${action}' requires a locator` };
+    }
+    const size = action === "resize" ? await promptPanelSize() : undefined;
+    if (size === null) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "invalid size JSON" };
+    return controller.panel({ action, locator, size });
+  });
   reg("ae-devtools.debug.setup", () => controller.debugSetup({
     projectDir: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd(),
     hostAppSpecifier: config.get("debug.hostAppSpecifier", ""),

@@ -1,0 +1,72 @@
+{
+  "schema": "ae-devtools.panel/v1",
+  "action": "capture",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T21:00:34.937Z",
+  "status": "ok",
+  "result": {
+    "kind": "original",
+    "operationId": "51f2406c-a0ad-4328-916f-abe7d82e4960",
+    "vehicle": "window",
+    "target": {
+      "pid": 68428,
+      "surface": {
+        "kind": "window",
+        "windowIndex": 1,
+        "windowNumber": 14771,
+        "locator": {
+          "titleMatch": "contains",
+          "title": "プロジェクト"
+        },
+        "frame": {
+          "x": 80,
+          "y": 60,
+          "width": 1026,
+          "height": 644
+        },
+        "state": {
+          "onScreen": true,
+          "occluded": "none"
+        },
+        "attribution": "owned"
+      },
+      "resolvedAt": "2026-12-01T21:00:34.827Z"
+    },
+    "capturedAt": "2026-12-01T21:00:34.936Z",
+    "geometry": {
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      },
+      "coordinateSpace": "points-top-left",
+      "backingScale": 2,
+      "occlusion": "none",
+      "leakage": "region"
+    },
+    "original": {
+      "path": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/a8n-transport-fUj82j/a8n-session/artifacts/panels/panels/51f2406c-a0ad-4328-916f-abe7d82e4960.png",
+      "sha256": "e4b0f88bf2938a9bc895ec2374a1521e3a44a50448adc449f487df480748f8ce",
+      "bytes": 606396,
+      "pixelSize": {
+        "width": 2052,
+        "height": 1288
+      }
+    },
+    "derived": null
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

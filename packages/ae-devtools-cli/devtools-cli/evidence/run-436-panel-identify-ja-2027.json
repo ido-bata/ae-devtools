@@ -1,0 +1,44 @@
+{
+  "schema": "ae-devtools.panel/v1",
+  "action": "identify",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T20:59:54.469Z",
+  "status": "ok",
+  "result": {
+    "pid": 55641,
+    "surface": {
+      "kind": "window",
+      "windowIndex": 1,
+      "windowNumber": 14747,
+      "locator": {
+        "titleMatch": "contains",
+        "title": "プロジェクト"
+      },
+      "frame": {
+        "x": 80,
+        "y": 60,
+        "width": 1026,
+        "height": 644
+      },
+      "state": {
+        "onScreen": true,
+        "occluded": "none"
+      },
+      "attribution": "owned"
+    },
+    "resolvedAt": "2026-12-01T20:59:54.469Z"
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

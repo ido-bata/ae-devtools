@@ -343,3 +343,71 @@ test("close is bounded when session.close hangs (Issue #196)", async () => {
     else process.env.AE_DEVTOOLS_CLI_FAKE_CLOSE = prev;
   }
 });
+
+// ---- panel command (Issue #436 / ae-a8n#343) ----
+
+test("panel requires an action; declined consent never opens a session", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const noAction = await c.panel({});
+  assert.equal(noAction.status, "refused");
+  assert.equal(noAction.reason, "USAGE");
+
+  const declined = createController({
+    sessionFactory: spy.factory,
+    ui: recordingUi({ "Panel identify": false }),
+  });
+  const res = await declined.panel({ action: "identify", locator: { title: "x" } });
+  assert.equal(res.status, "refused");
+  assert.equal(res.reason, "DECLINED_BY_USER");
+  assert.equal(res.dispatched, false);
+  assert.equal(spy.calls.length, 0, "declined panel consent must not open a session");
+});
+
+test("panel consent prompt names mutating actions as GUI mutations", async () => {
+  const spy = factorySpy();
+  const ui = recordingUi();
+  const c = createController({ sessionFactory: spy.factory, ui });
+  await c.panel({ action: "resize", locator: { title: "x" }, size: { width: 1, height: 1 } });
+  assert.equal(ui.prompts.length, 1);
+  assert.match(ui.prompts[0].detail, /MUTATES After Effects GUI panel state/);
+  assert.equal(ui.prompts[0].modal, true);
+});
+
+test("panel on fake session reports unavailable honestly through ae_panel", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const res = await c.panel({ action: "identify", locator: { title: "Project" } });
+  assert.equal(res.command, "ae_panel");
+  assert.equal(res.panel.status, "unavailable");
+  assert.equal(res.panel.dispatched, false);
+  assert.equal(res.session.kind, "fake");
+  assert.equal(res.session.evidenceLevel, "fake/mock only");
+  assert.ok(res.panel.nextActions.length > 0);
+  assert.equal(spy.calls.length, 1);
+});
+
+test("panel dispatches to a session panel handle and surfaces PanelError verbatim", async () => {
+  const panelHandle = {
+    available: true,
+    reason: null,
+    capabilities: async () => ({ identify: true }),
+    panel: () => ({
+      identify: async () => ({ status: "identified" }),
+      measure: async () => ({ width: 1, height: 1 }),
+      resize: async () => ({ resized: true }),
+      restore: async () => ({ restored: true }),
+      capture: async () => ({ image: null }),
+    }),
+  };
+  const c = createController({
+    sessionFactory: async () => ({ ...openFakeSession(), kind: "a8n", evidenceLevel: "verified on real host (macOS)", panel: panelHandle }),
+    ui: recordingUi(),
+  });
+  const caps = await c.panel({ action: "capabilities" });
+  assert.equal(caps.panel.status, "ok");
+  assert.equal(caps.panel.result.identify, true);
+  const id = await c.panel({ action: "identify", locator: { title: "Project" } });
+  assert.equal(id.panel.status, "ok");
+  assert.equal(id.panel.result.status, "identified");
+});

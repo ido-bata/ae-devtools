@@ -25,6 +25,7 @@ CLI use. It adds no dispatch path and no permission path of its own:
 | `ae-devtools.inspect` | `devloop.inspect(opId)` | none — metadata only, never executes |
 | `ae-devtools.execute` | `devloop.execute()` → `runOperation()` | modal confirms for destructive / render ops, then explicit consent → forwarded as `consent:"grant"` + confirm flags to the canonical gates. Failure outcomes emit a diagnostics publish plan → Problems panel |
 | `ae-devtools.verify` | `devloop.verify()` | explicit consent → `consent:"grant"`; read-back reports host-observed state only; same diagnostics collection |
+| `ae-devtools.panel` | `ae_panel` MCP tool → `dev-loop/gui-panel.mjs` → `ae.panel`/`ae.panelCapabilities` on the session's ae-a8n host (Issue #436 / ae-a8n#343). Quick-pick action + PanelLocator/size JSON prompts; modal UI confirm for every action — mutating actions (`resize`/`restore`) are named as GUI mutations. NOT a registry dispatch: ae-a8n's `panelMutationGate`/UNKNOWN-hold apply host-side; requires ae-a8n ≥0.7.0 |
 | `ae-devtools.debug.setup` | `vscode-debugger` `gen`+`validate` (Issue #154) | none — writes/merges attach-only `.vscode/launch.json` (JSONC-safe); `launch` requests are never emitted |
 | `ae-devtools.debug.attach` | `vscode-debugger` `preflight` (Issue #154) | none — fail closed: only `ready-owned-session` is attachable; every other verdict returns guidance, never an attach claim (`debugCompletionClaimed` always false) |
 
