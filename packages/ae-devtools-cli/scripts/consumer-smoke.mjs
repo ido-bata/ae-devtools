@@ -258,7 +258,7 @@ try {
 
       const list = await request("tools/list");
       const names = (list.result?.tools ?? []).map((t) => t.name).sort();
-      assertNode.deepEqual(names, ["ae_discover", "ae_execute", "ae_inspect", "ae_panel", "ae_session", "ae_supervision", "ae_verify"], "tools/list mismatch");
+      assertNode.deepEqual(names, ["ae_discover", "ae_execute", "ae_inspect", "ae_panel", "ae_session", "ae_supervision", "ae_verify", "ae_workspace"], "tools/list mismatch");
 
       // Consent default deny still holds through the packaged bin: an
       // ae_execute without consent must be refused before any session.
@@ -281,6 +281,16 @@ try {
       assertNode.equal(panelDeniedPayload.status, "refused");
       assertNode.equal(panelDeniedPayload.reason, "CONSENT_NOT_GRANTED");
       assertNode.equal(panelDeniedPayload.dispatched, false);
+
+      // ae_workspace (Issue #438) shares the same consent contract.
+      const workspaceDenied = await request("tools/call", {
+        name: "ae_workspace",
+        arguments: { action: "observe" },
+      });
+      const workspaceDeniedPayload = JSON.parse(workspaceDenied.result.content[0].text);
+      assertNode.equal(workspaceDeniedPayload.status, "refused");
+      assertNode.equal(workspaceDeniedPayload.reason, "CONSENT_NOT_GRANTED");
+      assertNode.equal(workspaceDeniedPayload.dispatched, false);
 
       child.stdin.end();
       const code = await new Promise((resolve) => child.on("exit", resolve));

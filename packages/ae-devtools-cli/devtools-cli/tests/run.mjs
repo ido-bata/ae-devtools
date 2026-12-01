@@ -1318,4 +1318,71 @@ t("panel run leaves no run marker after clean close (residue parity)", async () 
   assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
 });
 
+// ---- workspace command (Issue #438 / ae-a8n#345) ----
+
+t("workspace refuses without --consent grant before any session opens", () => {
+  const r = run(["workspace", "observe", "--session", "fake"]);
+  assert.equal(r.code, 2);
+  assert.equal(r.body.schema, "ae-devtools.workspace/v1");
+  assert.equal(r.body.status, "refused");
+  assert.equal(r.body.reason, "CONSENT_NOT_GRANTED");
+  assert.equal(r.body.dispatched, false);
+});
+
+t("workspace on fake session reports unavailable honestly (no ae-a8n host)", () => {
+  const r = run(["workspace", "observe", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.schema, "ae-devtools.workspace/v1");
+  assert.equal(r.body.status, "unavailable");
+  assert.equal(r.body.dispatched, false);
+  assert.equal(r.body.session.kind, "fake");
+  assert.equal(r.body.session.evidenceLevel, "fake/mock only");
+  assert.ok(Array.isArray(r.body.nextActions) && r.body.nextActions.length > 0);
+  assert.ok(r.body.cleanup, "workspace runs still settle session cleanup");
+});
+
+t("workspace capabilities on fake session is unavailable, not a fabricated catalog", () => {
+  const r = run(["workspace", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.status, "unavailable");
+});
+
+t("workspace usage errors refuse BEFORE session open (bad action / name / request / expected)", () => {
+  const badAction = run(["workspace", "bogus", "--consent", "grant"]);
+  assert.equal(badAction.code, 2);
+  assert.match(badAction.body.error, /usage: workspace/);
+
+  const noName = run(["workspace", "switchTo", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noName.code, 2);
+  assert.equal(noName.body.code, "USAGE");
+  assert.match(noName.body.message, /name must be a non-empty string/);
+
+  const emptyName = run(["workspace", "switchTo", "--name", "  ", "--session", "fake", "--consent", "grant"]);
+  assert.equal(emptyName.code, 2);
+  assert.equal(emptyName.body.code, "USAGE");
+
+  const noRequest = run(["workspace", "arrange", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noRequest.code, 2);
+  assert.equal(noRequest.body.code, "USAGE");
+  assert.match(noRequest.body.message, /request must be a JSON object/);
+
+  const badRequestJson = run(["workspace", "arrange", "--request", "{oops", "--session", "fake", "--consent", "grant"]);
+  assert.equal(badRequestJson.code, 2);
+  assert.equal(badRequestJson.body.code, "USAGE");
+  assert.match(badRequestJson.body.message, /--request is not valid JSON/);
+
+  const noExpected = run(["workspace", "verifyRestore", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noExpected.code, 2);
+  assert.equal(noExpected.body.code, "USAGE");
+  assert.match(noExpected.body.message, /expected must be a JSON object/);
+});
+
+t("workspace run leaves no run marker after clean close (residue parity)", async () => {
+  freshRunsDir();
+  const r = run(["workspace", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  const markers = await listRuns({ dir: RUNS_DIR });
+  assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
+});
+
 await finish("tests passed");

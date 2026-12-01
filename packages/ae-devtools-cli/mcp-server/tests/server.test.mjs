@@ -133,7 +133,7 @@ test("tools/list exposes the dev-loop tools including ae_session", async () => {
   const c = makeClient();
   const res = await c.request("tools/list");
   const names = res.result.tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["ae_discover", "ae_execute", "ae_inspect", "ae_panel", "ae_session", "ae_supervision", "ae_verify"]);
+  assert.deepEqual(names, ["ae_discover", "ae_execute", "ae_inspect", "ae_panel", "ae_session", "ae_supervision", "ae_verify", "ae_workspace"]);
   for (const t of res.result.tools) {
     assert.equal(t.inputSchema.type, "object");
     assert.ok(t.description.length > 0);
@@ -145,6 +145,11 @@ test("tools/list exposes the dev-loop tools including ae_session", async () => {
   assert.ok(panel.inputSchema.required.includes("action"));
   assert.deepEqual(panel.inputSchema.properties.action.enum.sort(),
     ["capabilities", "capture", "identify", "measure", "resize", "restore"].sort());
+  const workspace = res.result.tools.find((t) => t.name === "ae_workspace");
+  assert.ok(workspace.inputSchema.required.includes("consent"));
+  assert.ok(workspace.inputSchema.required.includes("action"));
+  assert.deepEqual(workspace.inputSchema.properties.action.enum.sort(),
+    ["arrange", "capabilities", "listWorkspaces", "observe", "switchTo", "verifyRestore"].sort());
   await c.server.close();
 });
 
@@ -601,6 +606,119 @@ test("ae_panel dispatches to the session panel handle and passes PanelError thro
   await c.server.close();
 });
 
+// ---- ae_workspace (Issue #438 / ae-a8n#345) ----
+
+test("ae_workspace without consent is refused BEFORE any session opens", async () => {
+  const { factory, calls } = countingSessionFactory();
+  const c = makeClient({ sessionFactory: factory });
+  for (const consent of [undefined, "deny"]) {
+    const { payload, isError } = toolPayload(await c.request("tools/call", {
+      name: "ae_workspace",
+      arguments: { action: "observe", ...(consent === undefined ? {} : { consent }) },
+    }));
+    assert.equal(isError, true);
+    assert.equal(payload.status, "refused");
+    assert.equal(payload.reason, "CONSENT_NOT_GRANTED");
+    assert.equal(payload.dispatched, false);
+  }
+  assert.equal(calls.count, 0, "denied ae_workspace calls must not open a session");
+  await c.server.close();
+});
+
+test("ae_workspace validates action input BEFORE opening a session", async () => {
+  const { factory, calls } = countingSessionFactory();
+  const c = makeClient({ sessionFactory: factory });
+  for (const args of [
+    { action: "bogus", consent: "grant" },
+    { action: "switchTo", consent: "grant" },                          // missing name
+    { action: "switchTo", name: "  ", consent: "grant" },              // blank name
+    { action: "arrange", consent: "grant" },                           // missing request
+    { action: "arrange", request: [], consent: "grant" },              // non-object request
+    { action: "verifyRestore", consent: "grant" },                     // missing expected
+  ]) {
+    const res = await c.request("tools/call", { name: "ae_workspace", arguments: args });
+    assert.equal(res.result.isError, true);
+    assert.match(res.result.content[0].text, /name|request|expected|action must be one of/);
+  }
+  assert.equal(calls.count, 0, "usage errors must never open a session");
+  await c.server.close();
+});
+
+test("ae_workspace on fake session reports unavailable honestly", async () => {
+  const c = makeClient();
+  const { payload, isError } = toolPayload(await c.request("tools/call", {
+    name: "ae_workspace",
+    arguments: { action: "capabilities", consent: "grant" },
+  }));
+  assert.equal(isError, true);
+  assert.equal(payload.workspace.schema, "ae-devtools.workspace/v1");
+  assert.equal(payload.workspace.status, "unavailable");
+  assert.equal(payload.workspace.dispatched, false);
+  assert.equal(payload.session.kind, "fake");
+  assert.equal(payload.session.evidenceLevel, "fake/mock only");
+  assert.ok(payload.workspace.nextActions.length > 0);
+  await c.server.close();
+});
+
+test("ae_workspace dispatches to the session workspace handle and passes WorkspaceError through", async () => {
+  const workspaceHandle = {
+    available: true,
+    reason: null,
+    capabilities: async () => ({ observe: true, listWorkspaces: true, switchTo: true, arrange: false, verifyRestore: true }),
+    workspace: () => ({
+      observe: async () => { const e = new Error("held"); e.code = "A8N-UNK-001"; e.name = "UnknownScopeHoldError"; throw e; },
+      listWorkspaces: async () => ({ workspaces: [{ name: "デフォルト", checked: true }] }),
+      switchTo: async (name) => ({ switched: true, name, checkConfirmed: true }),
+      arrange: async () => { const e = new Error("no drag vehicle"); e.code = "unsupported"; throw e; },
+      verifyRestore: async () => ({ matches: true }),
+    }),
+  };
+  const factory = async () => ({
+    ...fakeA8nSession(),
+    workspace: workspaceHandle,
+  });
+  const c = makeClient({ sessionFactory: factory });
+
+  const caps = toolPayload(await c.request("tools/call", {
+    name: "ae_workspace", arguments: { action: "capabilities", consent: "grant" },
+  }));
+  assert.equal(caps.isError, false);
+  assert.equal(caps.payload.workspace.status, "ok");
+  assert.equal(caps.payload.workspace.result.arrange, false);
+  assert.equal(caps.payload.session.evidenceLevel, "verified on real host (macOS)");
+
+  const list = toolPayload(await c.request("tools/call", {
+    name: "ae_workspace", arguments: { action: "listWorkspaces", consent: "grant" },
+  }));
+  assert.equal(list.isError, false);
+  assert.equal(list.payload.workspace.status, "ok");
+  assert.equal(list.payload.workspace.result.workspaces[0].name, "デフォルト");
+
+  const sw = toolPayload(await c.request("tools/call", {
+    name: "ae_workspace",
+    arguments: { action: "switchTo", name: "すべてのパネル", consent: "grant" },
+  }));
+  assert.equal(sw.isError, false);
+  assert.equal(sw.payload.workspace.status, "ok");
+  assert.equal(sw.payload.workspace.result.checkConfirmed, true);
+
+  const held = toolPayload(await c.request("tools/call", {
+    name: "ae_workspace", arguments: { action: "observe", consent: "grant" },
+  }));
+  assert.equal(held.isError, true);
+  assert.equal(held.payload.workspace.status, "error");
+  assert.equal(held.payload.workspace.error.code, "A8N-UNK-001");
+  assert.match(held.payload.workspace.nextActions[0], /UNKNOWN outcome holding/);
+
+  const arr = toolPayload(await c.request("tools/call", {
+    name: "ae_workspace", arguments: { action: "arrange", request: { panels: [] }, consent: "grant" },
+  }));
+  assert.equal(arr.isError, true);
+  assert.equal(arr.payload.workspace.error.code, "unsupported");
+  assert.match(arr.payload.workspace.nextActions[0], /capabilit/);
+  await c.server.close();
+});
+
 test("ae_execute destructive op without confirmDestructive is refused by the canonical gate", async () => {
   const c = makeClient();
   const { payload, isError } = toolPayload(await c.request("tools/call", {
@@ -963,7 +1081,7 @@ test("spawned server over real stdio: initialize → tools → execute → verif
     child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
 
     const list = await request("tools/list");
-    assert.equal(list.result.tools.length, 7);
+    assert.equal(list.result.tools.length, 8);
 
     const ex = await request("tools/call", {
       name: "ae_execute",

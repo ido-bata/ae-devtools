@@ -411,3 +411,77 @@ test("panel dispatches to a session panel handle and surfaces PanelError verbati
   assert.equal(id.panel.status, "ok");
   assert.equal(id.panel.result.status, "identified");
 });
+
+// ---- workspace command (Issue #438 / ae-a8n#345) ----
+
+test("workspace requires an action; declined consent never opens a session", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const noAction = await c.workspace({});
+  assert.equal(noAction.status, "refused");
+  assert.equal(noAction.reason, "USAGE");
+
+  const declined = createController({
+    sessionFactory: spy.factory,
+    ui: recordingUi({ "Workspace observe": false }),
+  });
+  const res = await declined.workspace({ action: "observe" });
+  assert.equal(res.status, "refused");
+  assert.equal(res.reason, "DECLINED_BY_USER");
+  assert.equal(res.dispatched, false);
+  assert.equal(spy.calls.length, 0, "declined workspace consent must not open a session");
+});
+
+test("workspace consent prompt names mutating actions as GUI mutations", async () => {
+  const spy = factorySpy();
+  const ui = recordingUi();
+  const c = createController({ sessionFactory: spy.factory, ui });
+  await c.workspace({ action: "switchTo", name: "すべてのパネル" });
+  assert.equal(ui.prompts.length, 1);
+  assert.match(ui.prompts[0].detail, /MUTATES After Effects GUI workspace state/);
+  assert.equal(ui.prompts[0].modal, true);
+});
+
+test("workspace on fake session reports unavailable honestly through ae_workspace", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const res = await c.workspace({ action: "observe" });
+  assert.equal(res.command, "ae_workspace");
+  assert.equal(res.workspace.status, "unavailable");
+  assert.equal(res.workspace.dispatched, false);
+  assert.equal(res.session.kind, "fake");
+  assert.equal(res.session.evidenceLevel, "fake/mock only");
+  assert.ok(res.workspace.nextActions.length > 0);
+  assert.equal(spy.calls.length, 1);
+});
+
+test("workspace dispatches to a session workspace handle and surfaces WorkspaceError verbatim", async () => {
+  const workspaceHandle = {
+    available: true,
+    reason: null,
+    capabilities: async () => ({ observe: true, switchTo: true, arrange: false }),
+    workspace: () => ({
+      observe: async () => ({ active: "デフォルト" }),
+      listWorkspaces: async () => ({ workspaces: [] }),
+      switchTo: async (name) => ({ switched: true, name }),
+      arrange: async () => { const e = new Error("no drag vehicle"); e.code = "unsupported"; throw e; },
+      verifyRestore: async () => { const e = new Error("held"); e.code = "A8N-UNK-001"; throw e; },
+    }),
+  };
+  const c = createController({
+    sessionFactory: async () => ({ ...openFakeSession(), kind: "a8n", evidenceLevel: "verified on real host (macOS)", workspace: workspaceHandle }),
+    ui: recordingUi(),
+  });
+  const caps = await c.workspace({ action: "capabilities" });
+  assert.equal(caps.workspace.status, "ok");
+  assert.equal(caps.workspace.result.arrange, false);
+  const sw = await c.workspace({ action: "switchTo", name: "すべてのパネル" });
+  assert.equal(sw.workspace.status, "ok");
+  assert.equal(sw.workspace.result.switched, true);
+  const arr = await c.workspace({ action: "arrange", request: { panels: [] } });
+  assert.equal(arr.workspace.status, "error");
+  assert.equal(arr.workspace.error.code, "unsupported");
+  const vr = await c.workspace({ action: "verifyRestore", expected: {} });
+  assert.equal(vr.workspace.error.code, "A8N-UNK-001");
+  assert.match(vr.workspace.nextActions[0], /UNKNOWN outcome holding/);
+});

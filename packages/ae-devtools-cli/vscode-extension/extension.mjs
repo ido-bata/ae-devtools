@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import { createController } from "./controller.mjs";
 import { normalizedOutcome } from "../dev-loop/outcomes.mjs";
 import { PANEL_ACTIONS } from "../dev-loop/gui-panel.mjs";
+import { WORKSPACE_ACTIONS } from "../dev-loop/gui-workspace.mjs";
 import { diffPublishPlan } from "./diagnostics.mjs";
 
 const SEVERITY_MAP = {
@@ -164,6 +165,28 @@ async function promptPanelSize() {
   }
 }
 
+async function promptWorkspaceName() {
+  const name = await vscode.window.showInputBox({
+    title: "Workspace name (switchTo)",
+    prompt: "Target workspace name — pick one from ae_workspace listWorkspaces",
+    ignoreFocusOut: true,
+  });
+  return name === undefined || name.trim() === "" ? undefined : name;
+}
+
+async function promptWorkspaceJson(title, prompt) {
+  const raw = await vscode.window.showInputBox({ title, prompt, ignoreFocusOut: true });
+  if (raw === undefined || raw.trim() === "") return undefined;
+  try {
+    const v = JSON.parse(raw);
+    if (v === null || typeof v !== "object" || Array.isArray(v)) throw new Error("not an object");
+    return v;
+  } catch {
+    await vscode.window.showErrorMessage("Value must be a JSON object; dispatch cancelled.");
+    return null;
+  }
+}
+
 async function promptArgsJson() {
   const raw = await vscode.window.showInputBox({
     title: "Operation arguments (JSON, optional)",
@@ -243,6 +266,35 @@ export async function activate(context) {
     const size = action === "resize" ? await promptPanelSize() : undefined;
     if (size === null) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "invalid size JSON" };
     return controller.panel({ action, locator, size });
+  });
+  reg("ae-devtools.workspace", async () => {
+    const action = await vscode.window.showQuickPick(
+      [...WORKSPACE_ACTIONS],
+      { title: "Workspace action", placeHolder: "ae-a8n workspace surface (Issue #438)" },
+    );
+    if (!action) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "no workspace action selected" };
+    let name;
+    let request;
+    let expected;
+    if (action === "switchTo") {
+      name = await promptWorkspaceName();
+      if (name === undefined) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: `workspace '${action}' requires a name` };
+    } else if (action === "arrange") {
+      request = await promptWorkspaceJson(
+        "Arrange request (JSON)",
+        'arrange request object per the ae-a8n contract — see ae_workspace capabilities',
+      );
+      if (request === null) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "invalid arrange request JSON" };
+      if (request === undefined) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: `workspace '${action}' requires a request` };
+    } else if (action === "verifyRestore") {
+      expected = await promptWorkspaceJson(
+        "Expected state (JSON)",
+        "Expected workspace state — typically a prior ae_workspace observe result",
+      );
+      if (expected === null) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "invalid expected-state JSON" };
+      if (expected === undefined) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: `workspace '${action}' requires expected state` };
+    }
+    return controller.workspace({ action, name, request, expected });
   });
   reg("ae-devtools.debug.setup", () => controller.debugSetup({
     projectDir: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd(),
