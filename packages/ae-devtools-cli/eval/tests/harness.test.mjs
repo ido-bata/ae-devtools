@@ -52,13 +52,17 @@ for (const scenarioId of SCENARIO_IDS) {
   });
 }
 
-test("a8n backend refuses unimplemented scenario reproduction", async () => {
+test("a8n backend S1 constructs lazily without host contact", async () => {
+  // S1's anomaly IS the first open, so the backend must not launch AE at
+  // construction time — prepare()/openSession() own the launch sequence.
   const { createBackend } = await import("../backends.mjs");
   const { getScenario } = await import("../scenarios.mjs");
-  await assert.rejects(
-    () => createBackend({ scenario: getScenario("S1-startup-crash-repair"), backendId: "a8n" }),
-    (e) => e.code === "EVAL_NOT_IMPLEMENTED",
-  );
+  const backend = await createBackend({
+    scenario: getScenario("S1-startup-crash-repair"),
+    backendId: "a8n",
+  });
+  assert.equal(backend.id, "a8n");
+  assert.equal(backend.state.sessionLive, false);
 });
 
 test("unknown condition is refused", async () => {

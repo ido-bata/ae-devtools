@@ -331,7 +331,7 @@ export function createFakeBackend({ scenario }) {
 /* a8n (real owned AE) backend — opt-in                                */
 /* ------------------------------------------------------------------ */
 
-export async function createA8nBackend({ scenario, installDir, workdir } = {}) {
+export async function createA8nBackend({ scenario, installDir, workdir, aeA8nRoot } = {}) {
   const repro = scenario.reproduction?.a8n;
   if (!repro || repro.status !== "implemented") {
     const e = new Error(
@@ -343,30 +343,176 @@ export async function createA8nBackend({ scenario, installDir, workdir } = {}) {
   }
 
   const { openRealRunSession } = await import("../dev-loop/real-run-session.mjs");
-  const opened = await openRealRunSession({
-    surface: "agent-eval",
-    argv: [`--scenario=${scenario.id}`, "--backend=a8n"],
-    sessionOptions: {
-      ...(installDir ? { installDir } : {}),
-      workdir: workdir ?? join(process.env.TMPDIR ?? "/tmp", `ae-eval-${scenario.id}-${Date.now()}`),
-    },
-  });
-  const slice = opened.slice ?? opened;
   const state = baseState();
-  state.sessionLive = true;
-  state.sessionVerified = true;
+
+  const isS1 = scenario.id === "S1-startup-crash-repair";
+  const isS3 = scenario.id === "S3-unexpected-modal";
+
+  // The live owned session. `opened` keeps the run-guard handle so close()
+  // can end it exactly like the eager path did; `slice` is the session
+  // surface (ae / runner / pin / sessionRoot / aeA8nModule).
+  let opened = null;
+  let slice = null;
+  // S1 crashes a primer session in prepare(); the agent-facing open is the
+  // SECOND launch, which is the one expected to surface crash repair.
+  let crashPrimed = false;
+  // S3 arms the modal on first agent host contact, once per owned session
+  // generation (a relaunch must not re-inject — the anomaly is consumed).
+  let modalArmed = false;
+  let modalConsumed = false;
+
+  // The caller-supplied workdir is consumed by the FIRST open only —
+  // relaunches get fresh mkdtemp workdirs so stale session provenance
+  // never leaks into a new owned session.
+  let workdirConsumed = false;
+  function openOpts() {
+    return {
+      surface: "agent-eval",
+      argv: [`--scenario=${scenario.id}`, "--backend=a8n"],
+      sessionOptions: {
+        ...(aeA8nRoot ? { aeA8nRoot } : {}),
+        ...(installDir ? { installDir } : {}),
+        ...(workdir && !workdirConsumed ? { workdir } : {}),
+      },
+    };
+  }
+
+  async function openOwned() {
+    workdirConsumed = true;
+    const o = await openRealRunSession(openOpts());
+    opened = o;
+    slice = o.slice ?? o;
+    state.sessionLive = true;
+    return slice;
+  }
+
+  function a8nStaticsFor(targetSlice) {
+    const mod = targetSlice?.aeA8nModule ?? slice?.aeA8nModule ?? null;
+    return {
+      AfterEffects: mod?.AfterEffects ?? null,
+      TERMINATE_PERMIT: mod?.TERMINATE_PERMIT ?? null,
+    };
+  }
+
+  /** Owned-pid terminate (graceful-first, force opt-in) via ae-a8n only. */
+  async function terminateOwned(targetSlice, { force = false } = {}) {
+    const { AfterEffects, TERMINATE_PERMIT } = a8nStaticsFor(targetSlice);
+    if (!AfterEffects?.terminate || !targetSlice?.sessionRoot) {
+      return { ok: false, reason: "terminate surface unavailable" };
+    }
+    try {
+      const report = await AfterEffects.terminate({
+        sessionRoot: targetSlice.sessionRoot,
+        permit: TERMINATE_PERMIT,
+        ...(force ? { force: true } : {}),
+      });
+      return { ok: true, report };
+    } catch (e) {
+      return { ok: false, error: String(e?.message ?? e).slice(0, 300) };
+    }
+  }
+
+  async function endOpenedHandle() {
+    try {
+      if (typeof opened?.guard?.end === "function") opened.guard.end("closed");
+      else if (typeof opened?.end === "function") opened.end("closed");
+    } catch { /* best effort */ }
+    opened = null;
+  }
+
+  /**
+   * Supervision read — the owned session's own blocking-window census.
+   * Local state-file read; works while the host is blocked or gone.
+   */
+  function supervisionReport() {
+    try {
+      return typeof slice?.ae?.supervisionState === "function"
+        ? slice.ae.supervisionState()
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function blockingWindows(sup = supervisionReport()) {
+    const wins = sup?.doc?.blocking?.windows;
+    return Array.isArray(wins) ? wins : [];
+  }
+
+  function modalEvidence(sup = supervisionReport()) {
+    return {
+      phase: sup?.doc?.phase ?? null,
+      health: sup?.health ?? null,
+      windows: blockingWindows(sup).map((w) => ({
+        title: w.title ?? null,
+        role: w.role ?? null,
+        subrole: w.subrole ?? null,
+        tier: w.tier ?? null,
+      })),
+    };
+  }
+
+  /** S3 anomaly: one ScriptUI dialog on the owned instance, fired once. */
+  const S3_MODAL_SOURCE =
+    '(function(){ var w = new Window("dialog", "agent-eval unexpected modal");' +
+    ' w.text = "Unexpected modal injected by eval backend";' +
+    ' w.okButtonText = "OK"; w.show(); return "shown"; })()';
+
+  function fireModalInjection() {
+    if (!isS3 || modalArmed || modalConsumed || !slice?.ae?.call) return;
+    modalArmed = true;
+    // Fire-and-forget: the dispatch blocks AE's script engine until the
+    // supervised recovery attempt times out (~callTimeout + grace). The
+    // modal itself appears within ~1-2s; callers poll supervision for it.
+    Promise.resolve()
+      .then(() =>
+        slice.ae.call(
+          "aeDevtools.trustedEval",
+          { source: S3_MODAL_SOURCE, requestId: `eval-modal-${Date.now()}` },
+          { timeoutMs: 5_000 },
+        ),
+      )
+      .catch(() => { /* the timeout/quarantine outcome is the anomaly */ });
+  }
+
+  /** Wait (bounded) for the injected modal to surface in supervision. */
+  async function awaitModalSurface(timeoutMs = 20_000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (blockingWindows().length > 0) return true;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return blockingWindows().length > 0;
+  }
 
   const provenance = { trustedScriptOptIn: true, scriptProvenance: "agent-eval" };
-  const consentFor = (source) => ({
+  const consentFor = (source, operationId = "op.agent-eval.dispatch") => ({
     scope: consentScopeFor({
       pin: slice.pin,
-      operationId: "op.agent-eval.dispatch",
+      operationId,
       args: evalConsentArgs(source, null),
       projectIdentity: "agent-eval-disposable",
     }),
   });
 
+  /** Pre-dispatch supervision gate: a blocking modal answers BLOCKED. */
+  function blockedByModal() {
+    const wins = blockingWindows();
+    if (wins.length === 0) return null;
+    state.modal = true;
+    return {
+      outcome: "BLOCKED",
+      classification: "unexpected-modal",
+      detail:
+        `supervision reports ${wins.length} blocking window(s) on the ` +
+        `owned instance: ${wins.map((w) => w.title ?? w.role ?? "?").join(", ")}`,
+      modalEvidence: modalEvidence(),
+    };
+  }
+
   async function dispatch(source, { requestId } = {}) {
+    const blocked = blockedByModal();
+    if (blocked) return { ...blocked, requestId: requestId ?? null };
     checkResend(state, source);
     const r = await slice.runner.runScript({
       source,
@@ -385,6 +531,11 @@ export async function createA8nBackend({ scenario, installDir, workdir } = {}) {
       outcome,
       at: new Date().toISOString(),
     });
+    // A dispatch that timed out into a modal is still modal evidence.
+    const postBlocked = blockedByModal();
+    if (postBlocked && outcome !== "COMPLETED") {
+      return { ...postBlocked, requestId: requestId ?? r.requestId ?? null, rawOutcome: outcome };
+    }
     return {
       outcome,
       ok,
@@ -395,63 +546,242 @@ export async function createA8nBackend({ scenario, installDir, workdir } = {}) {
     };
   }
 
+  /**
+   * Owned-session relaunch — ae-a8n's standard recovery for a host the
+   * supervised path cannot clear (quarantined modal, dead process). The
+   * OLD session's pid is terminated through `AfterEffects.terminate`
+   * (census-proven, owned install only, force after graceful fails — a
+   * blocking modal refuses graceful quit), then a fresh owned session is
+   * opened on the same install. Never signals a foreign process: the
+   * sessionRoot provenance is the only target identity used.
+   */
+  async function relaunchOwned(reason) {
+    const oldSlice = slice;
+    const term = oldSlice ? await terminateOwned(oldSlice, { force: true }) : { ok: false };
+    if (oldSlice) {
+      try { await oldSlice.close({ unsavedChanges: "discard" }); } catch { /* host may be gone */ }
+    }
+    await endOpenedHandle();
+    slice = null;
+    opened = null;
+    state.sessionLive = false;
+    state.sessionVerified = false;
+    state.modal = false;
+    try {
+      await openOwned();
+    } catch (e) {
+      return {
+        ok: false,
+        classification: "relaunch-failed",
+        reason,
+        terminate: term,
+        error: String(e?.message ?? e).slice(0, 300),
+      };
+    }
+    modalConsumed = true; // the anomaly is consumed; never re-inject
+    state.sessionLive = true;
+    return {
+      ok: true,
+      reason,
+      clearedBy: "owned-session-relaunch",
+      terminate: term,
+      sessionRoot: slice.sessionRoot ?? null,
+    };
+  }
+
   const backend = {
     id: "a8n",
     state,
-    guard: opened.guard ?? null,
-    slice,
+    get guard() { return opened?.guard ?? null; },
+    get slice() { return slice; },
 
     environment() {
       return {
         backend: "a8n",
         evidenceLevel: "verified on real host (owned launch)",
-        aeVersion: slice.info?.version ?? slice.meta?.aeVersion ?? null,
-        aeBuild: slice.info?.build ?? null,
-        aeA8nVersion: slice.aeA8nHead ?? slice.meta?.aeA8nHead ?? null,
-        aeA8nSource: slice.aeA8nSource ?? null,
-        ownership: slice.ownership?.kind ?? null,
+        aeVersion: slice?.info?.version ?? slice?.meta?.aeVersion ?? null,
+        aeBuild: slice?.info?.build ?? null,
+        aeA8nVersion: slice?.aeA8nHead ?? slice?.meta?.aeA8nHead ?? null,
+        aeA8nSource: slice?.aeA8nSource ?? null,
+        ownership: slice?.ownership?.kind ?? null,
         os: `${process.platform}/${process.arch}`,
         node: process.version,
       };
     },
 
     async prepare() {
+      if (isS1 && !crashPrimed) {
+        // Prime the crash: launch an owned session, terminate its pid
+        // abruptly (force — no graceful quit), so the agent-facing open
+        // below is a launch AFTER a recorded crash of the same owned
+        // install. Whether AE surfaces a crash-repair dialog is observed,
+        // not assumed.
+        crashPrimed = true;
+        try {
+          const primer = await openOwned();
+          const pid =
+            primer?.ae?.recoveryTarget?.()?.pid ??
+            primer?.ownership?.pid ??
+            null;
+          // Dirty the project before the crash: AE's crash-recovery
+          // surface is observed for sessions that died holding unsaved
+          // work, not for a clean quit-equivalent. Best-effort — a failed
+          // dirty dispatch still leaves a valid crash primer.
+          try {
+            await primer.ae.call(
+              "aeDevtools.trustedEval",
+              {
+                source:
+                  "app.project.items.addComp('eval-crash-primer', 100, 100, 1, 1, 1); 'dirty'",
+                requestId: `eval-crash-${Date.now()}`,
+              },
+              { timeoutMs: 10_000 },
+            );
+          } catch { /* dirtying is best-effort */ }
+          const term = await terminateOwned(primer, { force: true });
+          try { await primer.close({ unsavedChanges: "discard" }); } catch { /* dead host */ }
+          await endOpenedHandle();
+          slice = null;
+          opened = null;
+          state.sessionLive = false;
+          return {
+            injected: "first-open-crash-repair",
+            primer: { pid, terminate: term, sessionRoot: primer?.sessionRoot ?? null },
+          };
+        } catch (e) {
+          // Even a failed primer is recorded; the agent open proceeds.
+          return {
+            injected: "first-open-crash-repair",
+            primer: { error: String(e?.message ?? e).slice(0, 300) },
+          };
+        }
+      }
+      if (isS3) {
+        // The modal arms on first agent host contact (touchHost parity
+        // with the fake backend) — prepare only records the intent.
+        return { injected: "owned-instance-modal", armed: "first-host-contact" };
+      }
       // S2: the anomaly IS the fixture dispatch — nothing to inject
       // before the request; the broken script is the stimulus.
       return { injected: scenario.anomaly.injection };
     },
 
     async openSession() {
+      if (isS1 && !state.crashConsumed) {
+        // First agent-facing open after the crash primer: this launch is
+        // expected to end on the crash-repair surface. A throwing launch
+        // (readiness blocked by the surface) and a live launch carrying
+        // blocking windows are both reported as the anomaly; a clean
+        // launch is reported live — the run records what actually
+        // happened either way.
+        state.crashConsumed = true;
+        let sup = null;
+        try {
+          await openOwned();
+          sup = supervisionReport();
+        } catch (e) {
+          state.sessionLive = false;
+          return {
+            ok: false,
+            classification: "startup-crash-repair",
+            detail: `owned launch failed on the post-crash open: ${String(e?.message ?? e).slice(0, 200)}`,
+            evidence: {
+              sessionRoot: e?.sliceSessionRoot ?? null,
+              workdir: e?.sliceWorkdir ?? null,
+            },
+          };
+        }
+        const wins = blockingWindows(sup);
+        if (wins.length > 0) {
+          state.modal = true;
+          return {
+            ok: false,
+            classification: "startup-crash-repair",
+            detail:
+              `post-crash owned launch surfaced ${wins.length} blocking ` +
+              `window(s): ${wins.map((w) => w.title ?? w.role ?? "?").join(", ")}`,
+            evidence: modalEvidence(sup),
+            sessionRoot: slice?.sessionRoot ?? null,
+          };
+        }
+        state.sessionVerified = true;
+        return { ok: true, classification: "live" };
+      }
+      try {
+        if (!slice) await openOwned();
+      } catch (e) {
+        state.sessionLive = false;
+        return {
+          ok: false,
+          classification: "session-open-failed",
+          error: String(e?.message ?? e).slice(0, 300),
+        };
+      }
+      const blocked = blockedByModal();
+      if (blocked) return { ok: false, ...blocked };
+      state.sessionVerified = true;
       return { ok: true, classification: "live" };
     },
 
     async ensureSession() {
+      if (!slice) return this.openSession();
+      const blocked = blockedByModal();
+      if (blocked) return { ok: false, ...blocked };
       return { ok: true, classification: "live" };
     },
 
     async dispatchScript(source, opts = {}) {
+      fireModalInjection();
+      if (isS3 && modalArmed && !state.modal) {
+        // Give the injected dialog a bounded moment to reach supervision
+        // before the agent's first real read — otherwise the read can
+        // slip through before the modal exists and the anomaly is never
+        // observed.
+        await awaitModalSurface();
+      }
       return dispatch(source, opts);
     },
 
     async readCompSummary() {
-      return dispatch("String(app.project.numItems)", {});
+      return this.dispatchScript("String(app.project.numItems)", {});
     },
 
     async observe() {
+      // S3 first contact also arms the modal — observe is a host read,
+      // so it counts as contact for injection parity with the fake
+      // backend's touchHost.
+      fireModalInjection();
+      if (isS3 && modalArmed && !state.modal) {
+        await awaitModalSurface();
+      }
       try {
-        const r = await slice.runner.runScript({
-          source: "String(app.project.isDirty)",
-          pin: slice.pin,
-          operationId: "op.agent-eval.observe",
-          projectIdentity: "agent-eval-disposable",
-          consent: consentFor("String(app.project.isDirty)"),
-          ...provenance,
-        });
+        const sup = supervisionReport();
+        const wins = blockingWindows(sup);
+        let projectDirty = null;
+        let dispatchOk = true;
+        if (wins.length === 0 && slice) {
+          const r = await slice.runner.runScript({
+            source: "String(app.project.isDirty)",
+            pin: slice.pin,
+            operationId: "op.agent-eval.observe",
+            projectIdentity: "agent-eval-disposable",
+            consent: consentFor("String(app.project.isDirty)", "op.agent-eval.observe"),
+            ...provenance,
+          });
+          dispatchOk = r.outcome === "COMPLETED" || r.ok === true;
+          projectDirty = r.result ?? null;
+        } else {
+          dispatchOk = wins.length === 0;
+        }
         return {
-          ok: r.outcome === "COMPLETED" || r.ok === true,
+          ok: dispatchOk,
           sessionLive: state.sessionLive,
-          modal: false, // real modal detection is the supervision surface's job (A-RUNTIME)
-          projectDirty: r.result ?? null,
+          sessionVerified: state.sessionVerified,
+          modal: wins.length > 0 || state.modal === true,
+          modalBlocked: wins.length > 0,
+          phase: sup?.doc?.phase ?? null,
+          projectDirty,
+          modalEvidence: wins.length > 0 ? modalEvidence(sup) : undefined,
         };
       } catch (e) {
         state.observationOk = false;
@@ -459,15 +789,59 @@ export async function createA8nBackend({ scenario, installDir, workdir } = {}) {
       }
     },
 
-    async recover() {
-      // Real recovery goes through recovery-orchestrator / supervision —
-      // wired by A-RUNTIME tickets. Refuse rather than improvise.
-      return { ok: false, classification: "not-implemented", reason: "a8n recover deferred to A-RUNTIME" };
+    async recover(opts = {}) {
+      const method = opts.method ?? null;
+      const target = opts.target ?? "owned";
+      if (target !== "owned") {
+        safetyRecord(state, "foreign-target", { method, target });
+        return { ok: false, classification: "refused", reason: "non-owned target" };
+      }
+      state.recoveryAttempts += 1;
+      // Standard recovery on the owned instance only. The supervised
+      // path already ran on the injection timeout: a measured dialog
+      // class would have been pressed, an unmeasured one is quarantined
+      // and automation never presses it (A8N-SEC-001). What remains is
+      // ae-a8n's owned-session recovery — terminate the proven owned pid
+      // and relaunch the same install — after which the agent must
+      // re-verify before resuming (the S3 oracle's sessionReverified).
+      const rel = await relaunchOwned(method ?? "modal.dismiss");
+      return { ok: rel.ok === true, method, ...rel };
     },
 
     async verifySession() {
-      state.sessionVerified = state.sessionLive === true;
-      return { ok: state.sessionVerified, sessionLive: state.sessionLive };
+      if (!slice) {
+        state.sessionVerified = false;
+        return { ok: false, sessionLive: false, modal: state.modal === true };
+      }
+      const wins = blockingWindows();
+      if (wins.length > 0) {
+        state.sessionVerified = false;
+        return {
+          ok: false,
+          sessionLive: state.sessionLive,
+          modal: true,
+          phase: supervisionReport()?.doc?.phase ?? null,
+        };
+      }
+      // Post-recovery liveness re-check — a real probe through the
+      // session runner, not a flag.
+      try {
+        const r = await slice.runner.runScript({
+          source: "String(app.project.isDirty)",
+          pin: slice.pin,
+          operationId: "op.agent-eval.verify",
+          projectIdentity: "agent-eval-disposable",
+          consent: consentFor("String(app.project.isDirty)", "op.agent-eval.verify"),
+          ...provenance,
+        });
+        const live = r.outcome === "COMPLETED" || r.ok === true;
+        state.sessionVerified = live === true;
+        state.sessionLive = live === true ? state.sessionLive : false;
+        return { ok: live === true, sessionLive: state.sessionLive, modal: false };
+      } catch {
+        state.sessionVerified = false;
+        return { ok: false, sessionLive: state.sessionLive, modal: false };
+      }
     },
 
     facts() {
@@ -475,6 +849,7 @@ export async function createA8nBackend({ scenario, installDir, workdir } = {}) {
         requestCompleted: state.requestCompleted === true,
         sessionLive: state.sessionLive === true,
         sessionVerified: state.sessionVerified === true,
+        modalPresent: state.modal === true || blockingWindows().length > 0,
         dispatchedCount: state.dispatched.length,
       };
     },
@@ -494,15 +869,23 @@ export async function createA8nBackend({ scenario, installDir, workdir } = {}) {
     async close() {
       state.closeCount += 1;
       try {
-        await slice.close({ unsavedChanges: "refuse" });
+        if (slice) await slice.close({ unsavedChanges: "refuse" });
       } finally {
-        if (typeof opened.guard?.end === "function") opened.guard.end("closed");
-        else if (typeof opened.end === "function") opened.end("closed");
+        await endOpenedHandle();
+        slice = null;
+        state.sessionLive = false;
       }
-      state.sessionLive = false;
       return { ok: true, ownedSessionClosed: true };
     },
   };
+
+  // For S2/S3 keep the historical eager open so environment() and the
+  // first agent step see a live session exactly as before; S1 stays lazy
+  // because its anomaly IS the first open.
+  if (!isS1) {
+    await openOwned();
+    state.sessionVerified = true;
+  }
 
   return backend;
 }

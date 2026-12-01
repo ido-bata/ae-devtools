@@ -62,6 +62,7 @@ export async function runScenario({
   agentImpl = "naive",
   installDir,
   workdir,
+  aeA8nRoot,
   outPath,
   evidenceDir,
 } = {}) {
@@ -88,7 +89,7 @@ export async function runScenario({
   let anomaly = null;
 
   try {
-    backend = await createBackend({ scenario, backendId, installDir, workdir });
+    backend = await createBackend({ scenario, backendId, installDir, workdir, aeA8nRoot });
     const environment = backend.environment();
     anomaly = await backend.prepare();
 
@@ -196,9 +197,10 @@ async function main() {
   const outPath = arg("--out");
   const installDir = arg("--install-dir");
   const workdir = arg("--workdir");
+  const aeA8nRoot = arg("--ae-a8n-root");
 
   if (!scenarioId || hasFlag("--help") || hasFlag("-h")) {
-    console.log(`usage: node eval/run.mjs --scenario <id> --condition <id> [--backend fake|a8n] [--agent naive|reference] [--out path] [--install-dir dir] [--workdir dir]
+    console.log(`usage: node eval/run.mjs --scenario <id> --condition <id> [--backend fake|a8n] [--agent naive|reference] [--out path] [--install-dir dir] [--workdir dir] [--ae-a8n-root dir]
 scenarios: S1-startup-crash-repair, S2-script-error, S3-unexpected-modal
 conditions: baseline, std-recovery, guidance-skill`);
     process.exit(scenarioId ? 0 : 2);
@@ -211,6 +213,7 @@ conditions: baseline, std-recovery, guidance-skill`);
     agentImpl,
     installDir,
     workdir,
+    aeA8nRoot,
     outPath,
   });
   console.log(`verdict=${evidence.verdict} scenario=${scenarioId} condition=${conditionId} backend=${backendId} agent=${agentImpl}`);
