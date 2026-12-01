@@ -1184,3 +1184,85 @@ test("runner returning null produces a structured payload, not a throw (Issue #2
   assert.equal(payload.result.reason, "EMPTY_RUNNER_RESULT");
   await c.server.close();
 });
+
+// ---- Issue #433: supervision reads delegate to the resolved ae-a8n module ----
+
+test("ae_supervision sessionRoot read delegates decode to the resolved ae-a8n module", async () => {
+  const { callTool } = await import("../tools.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "ae-sup-delegate-"));
+  writeSupervisionDoc(dir, { phase: "running" });
+  const seen = [];
+  const nextActions = [{
+    kind: "automatic", allowed: true, code: "supervision.resume",
+    reason: { code: "supervision.running" }, action: "Continue the session",
+  }];
+  const mod = {
+    supervisionReport: (sessionDir, options) => {
+      seen.push([sessionDir, options]);
+      return {
+        status: "observed", source: "state",
+        stateFile: join(sessionDir, "supervision.json"),
+        nextActions,
+        doc: {
+          schemaVersion: "ae-a8n.supervision/v1", sessionId: "s1",
+          phase: "running", observationHealth: "ok", blocking: null,
+          pendingRequests: [], enteredAt: new Date().toISOString(),
+          deadline: null, evidence: [], monitor: null, history: [],
+          updatedAt: new Date().toISOString(),
+        },
+        health: "ok", healthDetail: null, readAt: new Date().toISOString(),
+      };
+    },
+  };
+  const res = await callTool("ae_supervision", { sessionRoot: dir }, {
+    peekSession: () => ({ session: null, opening: false, failed: false }),
+    resolveSupervisionModule: async () => mod,
+  });
+  assert.notEqual(res.isError, true);
+  const payload = JSON.parse(res.content[0].text);
+  assert.deepEqual(seen.map(([d]) => d), [dir], "dir read must delegate to mod.supervisionReport");
+  assert.deepEqual(payload.supervision.nextActions, nextActions, "upstream nextActions pass through verbatim");
+  assert.equal(payload.supervision.stateFile, join(dir, "supervision.json"));
+  assert.equal(payload.supervision.phase, "running");
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("ae_supervision prefers the open session's own ae-a8n module over the server resolver", async () => {
+  const { callTool } = await import("../tools.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "ae-sup-sessmod-"));
+  writeSupervisionDoc(dir, { phase: "running" });
+  const sessionModCalls = [];
+  const serverModCalls = [];
+  const mkMod = (tag, calls) => ({
+    supervisionReport: (sessionDir) => {
+      calls.push(sessionDir);
+      return {
+        status: "observed", source: "state",
+        stateFile: join(sessionDir, "supervision.json"), nextActions: [],
+        doc: {
+          schemaVersion: "ae-a8n.supervision/v1", sessionId: "s1",
+          phase: "blocked", observationHealth: "ok", blocking: null,
+          pendingRequests: [], enteredAt: new Date().toISOString(),
+          deadline: new Date(Date.now() + 60_000).toISOString(),
+          evidence: [], monitor: null, history: [],
+          updatedAt: new Date().toISOString(),
+        },
+        health: "ok", healthDetail: null, readAt: new Date().toISOString(),
+      };
+    },
+  });
+  const session = {
+    kind: "a8n", sessionRoot: dir,
+    slice: { sessionRoot: dir, aeA8nModule: mkMod("session", sessionModCalls) },
+    policy: null, targetGuard: null,
+  };
+  const res = await callTool("ae_supervision", {}, {
+    peekSession: () => ({ session, opening: false, failed: false }),
+    resolveSupervisionModule: async () => mkMod("server", serverModCalls),
+  });
+  const payload = JSON.parse(res.content[0].text);
+  assert.deepEqual(sessionModCalls, [dir], "session-bound read must use the session's resolved module");
+  assert.equal(serverModCalls.length, 0, "server resolver must not be consulted for session-bound reads");
+  assert.equal(payload.supervision.phase, "blocked");
+  rmSync(dir, { recursive: true, force: true });
+});

@@ -216,3 +216,63 @@ test("recordFromExecuteResult attaches supervision snapshot additively", () => {
   });
   assert.equal("supervision" in plain, false);
 });
+
+// ---- Issue #433: upstream supervisionReport delegation ----
+
+test("guardedSupervisionSnapshot delegates the read to the session's resolved ae-a8n module", async () => {
+  const dir = tmp();
+  writeDoc(dir);
+  const seen = [];
+  const mod = {
+    supervisionReport: (sessionDir, options) => {
+      seen.push(sessionDir);
+      return {
+        status: "observed", source: "state", stateFile: "/x", nextActions: [],
+        doc: {
+          schemaVersion: "ae-a8n.supervision/v1", sessionId: "s1",
+          phase: "blocked", observationHealth: "ok", blocking: null,
+          pendingRequests: [], enteredAt: new Date().toISOString(),
+          deadline: new Date(Date.now() + 60_000).toISOString(),
+          evidence: [], monitor: null, history: [],
+          updatedAt: new Date().toISOString(),
+        },
+        health: "ok", healthDetail: null, readAt: new Date().toISOString(),
+      };
+    },
+  };
+  const session = { kind: "a8n", sessionRoot: dir, slice: { sessionRoot: dir, aeA8nModule: mod }, policy: null, targetGuard: null };
+  const snap = await guardedSupervisionSnapshot(session);
+  assert.deepEqual(seen, [dir], "upstream supervisionReport must receive the session dir");
+  assert.equal(snap.status, "observed");
+  assert.equal(snap.phase, "blocked");
+});
+
+test("awaitSupervisionClassification delegates per-poll reads through the session module", async () => {
+  const dir = tmp();
+  writeDoc(dir, { phase: "running" });
+  let calls = 0;
+  const mod = {
+    supervisionReport: () => {
+      calls += 1;
+      return {
+        status: "observed", source: "state",
+        doc: {
+          schemaVersion: "ae-a8n.supervision/v1", sessionId: "s1",
+          phase: calls >= 2 ? "blocked" : "running", observationHealth: "ok",
+          blocking: null, pendingRequests: [], enteredAt: new Date().toISOString(),
+          deadline: new Date(Date.now() + 60_000).toISOString(),
+          evidence: [], monitor: null, history: [],
+          updatedAt: new Date().toISOString(),
+        },
+        health: "ok", healthDetail: null, readAt: new Date().toISOString(),
+      };
+    },
+  };
+  const out = await awaitSupervisionClassification(
+    { kind: "a8n", sessionRoot: dir, slice: { sessionRoot: dir, aeA8nModule: mod } },
+    { timeoutMs: 2_000, intervalMs: 10 },
+  );
+  assert.equal(out.timedOut, false);
+  assert.equal(out.snapshot.phase, "blocked");
+  assert.ok(calls >= 2, "delegated report must be re-polled");
+});

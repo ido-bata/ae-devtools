@@ -11,6 +11,9 @@ import { test } from "node:test";
 
 import {
   SUPERVISION_SCHEMA_VERSION,
+  aeA8nModuleFor,
+  supervisionForSession,
+  supervisionReportFor,
   SUPERVISION_STATE_FILE,
   decodeSupervisionDoc,
   evaluateObservationHealth,
@@ -278,4 +281,109 @@ test("waitForSupervisionPhase honours the phase deadline over a larger timeout",
   });
   assert.equal(r.deadlineExceeded, true);
   assert.equal(r.timedOut, false);
+});
+
+// ------------------------------------------------------------ Issue #433 delegation seam
+
+test("supervisionReportFor delegates to upstream supervisionReport when the module exports it", () => {
+  const dir = tmp();
+  writeState(dir, doc({ phase: "blocked", deadline: "2026-11-20T12:05:00.000Z" }));
+  const calls = [];
+  const mod = {
+    supervisionReport: (sessionDir, options) => {
+      calls.push([sessionDir, options]);
+      return {
+        status: "observed", source: "state", upstream: true,
+        doc: { phase: "blocked" }, health: "ok", healthDetail: null,
+        readAt: "t", stateFile: "/x", nextActions: [],
+      };
+    },
+  };
+  const r = supervisionReportFor(mod, dir, { now: NOW });
+  assert.equal(r.upstream, true);
+  assert.equal(r.stateFile, "/x");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], dir);
+});
+
+test("supervisionReportFor falls back to the local port for modules lacking the export", () => {
+  const dir = tmp();
+  writeState(dir, doc());
+  for (const mod of [null, {}, { supervisionReport: "nope" }]) {
+    const r = supervisionReportFor(mod, dir, { now: NOW });
+    assert.equal(r.status, "observed");
+    assert.equal(r.source, "state");
+    assert.equal(r.doc.phase, "running");
+    assert.equal(r.upstream, undefined);
+  }
+});
+
+test("aeA8nModuleFor reads top-level and slice-carried modules; rejects non-objects", () => {
+  const mod = { supervisionReport: () => ({}) };
+  assert.equal(aeA8nModuleFor({ aeA8nModule: mod }), mod);
+  assert.equal(aeA8nModuleFor({ slice: { aeA8nModule: mod } }), mod);
+  assert.equal(aeA8nModuleFor({ slice: {} }), null);
+  assert.equal(aeA8nModuleFor(null), null);
+  assert.equal(aeA8nModuleFor({ aeA8nModule: "bad" }), null);
+});
+
+test("supervisionForSession delegates through the session's resolved module", () => {
+  const dir = tmp();
+  writeState(dir, doc());
+  const seen = [];
+  const mod = {
+    supervisionReport: (d) => {
+      seen.push(d);
+      return { status: "observed", source: "upstream", doc: { phase: "running" } };
+    },
+  };
+  const r = supervisionForSession({ slice: { sessionRoot: dir, aeA8nModule: mod } }, { now: NOW });
+  assert.equal(r.source, "upstream");
+  assert.deepEqual(seen, [dir]);
+  // No module on the session → the local port still answers honestly.
+  const r2 = supervisionForSession({ slice: { sessionRoot: dir } }, { now: NOW });
+  assert.equal(r2.status, "observed");
+  assert.equal(r2.source, "state");
+  assert.equal(r2.doc.phase, "running");
+});
+
+test("waitForSupervisionPhase polls through the delegated report", async () => {
+  const dir = tmp();
+  let calls = 0;
+  const mod = {
+    supervisionReport: () => {
+      calls += 1;
+      return {
+        status: "observed", source: "upstream",
+        doc: { phase: calls >= 2 ? "blocked" : "running", deadline: "2026-11-20T13:00:00.000Z" },
+      };
+    },
+  };
+  let t = NOW.getTime();
+  const out = await waitForSupervisionPhase(dir, {
+    phases: ["blocked"], timeoutMs: 5_000, intervalMs: 1,
+    now: () => new Date(t += 1),
+    sleep: async () => {},
+    aeA8n: mod,
+  });
+  assert.equal(out.timedOut, false);
+  assert.equal(out.deadlineExceeded, false);
+  assert.equal(out.report.source, "upstream");
+  assert.ok(calls >= 2, "delegated report must be re-polled, not cached");
+});
+
+test("waitForSupervisionPhase with a delegated report still honours the phase deadline", async () => {
+  const dir = tmp();
+  const mod = {
+    supervisionReport: () => ({
+      status: "observed", source: "upstream",
+      doc: { phase: "blocked", deadline: "2026-11-20T11:00:00.000Z" },
+    }),
+  };
+  const out = await waitForSupervisionPhase(dir, {
+    phases: ["needs-human"], timeoutMs: 60_000, intervalMs: 1,
+    now: () => NOW, sleep: async () => {}, aeA8n: mod,
+  });
+  assert.equal(out.deadlineExceeded, true);
+  assert.equal(out.timedOut, false);
 });

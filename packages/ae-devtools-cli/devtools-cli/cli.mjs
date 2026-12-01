@@ -119,10 +119,11 @@ import { awaitSupervisionClassification, guardedSupervisionSnapshot, attachedTar
 import { panelAct, validatePanelArgs, PANEL_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS } from "../dev-loop/gui-workspace.mjs";
 import {
-  supervisionReport,
+  supervisionReportFor,
   supervisionSnapshot,
   waitForSupervisionPhase,
 } from "../a8n-transport/supervision.mjs";
+import { resolveAeA8n } from "../a8n-transport/ae-a8n-resolve.mjs";
 import { aeDevtoolsSourceRef } from "./real-run-kit.mjs";
 import { createConsentAudit } from "../trusted-execution/consent-audit.mjs";
 
@@ -392,14 +393,25 @@ async function main() {
       const phases = typeof flags["wait-phases"] === "string" && flags["wait-phases"].length > 0
         ? flags["wait-phases"].split(",").map((s) => s.trim()).filter((s) => s.length > 0)
         : null;
+      // Issue #433: standalone dir reads resolve the ae-a8n build the
+      // same way sessions do (--ae-a8n-root overrides the npm pin) so
+      // the durable state is decoded by the build that wrote it when it
+      // exports supervisionReport; resolution failure degrades to the
+      // local file-contract port, never to a fabricated report.
+      let supMod = null;
+      try {
+        supMod = (await resolveAeA8n({
+          aeA8nRoot: typeof flags["ae-a8n-root"] === "string" ? flags["ae-a8n-root"] : undefined,
+        })).mod ?? null;
+      } catch { supMod = null; }
       let report;
       let wait = null;
       if (waitMs > 0 && phases !== null) {
-        const outcome = await waitForSupervisionPhase(supDir, { phases, timeoutMs: waitMs });
+        const outcome = await waitForSupervisionPhase(supDir, { phases, timeoutMs: waitMs, aeA8n: supMod });
         report = outcome.report;
         wait = { timeoutMs: waitMs, timedOut: outcome.timedOut, deadlineExceeded: outcome.deadlineExceeded };
       } else {
-        report = supervisionReport(supDir);
+        report = supervisionReportFor(supMod, supDir);
       }
       const snapshot = supervisionSnapshot(report);
       emit({

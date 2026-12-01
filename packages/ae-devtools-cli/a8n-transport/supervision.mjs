@@ -16,19 +16,25 @@
  *
  * `sessionDir` is the ae-a8n session root (`slice.sessionRoot` for a8n
  * sessions). The durable FILE is the contract, not the npm export
- * surface: this module deliberately implements the documented decode /
- * health re-evaluation rules itself so reads keep working for attached
- * sessions, post-mortem session dirs, and `--ae-a8n-root` builds that
- * predate or postdate any single npm pin. The pinned
- * `@ido-bata/ae-a8n@0.6.0` DOES export the public supervision API
- * (`supervisionReport`, `readSupervisionState`, `decodeSupervisionDoc`,
+ * surface: reads work for attached sessions, post-mortem session dirs,
+ * and `--ae-a8n-root` builds that predate or postdate any single npm
+ * pin. Per ADR-0018 (Issue #433) the decode is DELEGATED when the
+ * resolved ae-a8n build exports `supervisionReport` —
+ * `supervisionReportFor(mod, dir, options)` prefers
+ * `mod.supervisionReport` (0.6.0+; 0.7.0 adds `stateFile`/`nextActions`
+ * additively) and falls back to the local port below for builds
+ * predating the export. The pinned `@ido-bata/ae-a8n@0.6.0` DOES export
+ * the public supervision API (`supervisionReport`,
+ * `readSupervisionState`, `decodeSupervisionDoc`,
  * `evaluateObservationHealth`, `waitForSupervisionPhase`,
  * `ae.supervisionState()`); `supportsSupervisionApi(mod)` reports
  * whether a resolved build offers it. The local decoder is a
  * line-for-line port of ae-a8n `state.ts` — same validation, same
- * bounded-wait invariant — and `waitForSupervisionPhase` here adds a
- * phase-deadline bound the ae-a8n helper does not have, so it is not a
- * drop-in replacement.
+ * bounded-wait invariant — kept as the compat fallback until the
+ * ADR-0018 removal release, and `waitForSupervisionPhase` here keeps
+ * the phase-deadline bound the upstream helper does not have, so it
+ * is not a drop-in replacement (per-poll reads delegate; the deadline
+ * arithmetic stays local).
  *
  * Honesty rules (mirroring ae-a8n state.ts):
  *
@@ -283,6 +289,12 @@ export function supervisionSnapshot(report) {
       status: "unavailable",
       source: report.source ?? null,
       reason: typeof report.reason === "string" ? report.reason : null,
+      // ae-a8n 0.7.0+ reports name the attempted state file and the
+      // machine-readable next actions even when the read failed
+      // (Issue #433); builds predating the contract omit both — null
+      // here means "the report did not carry them", never "none owed".
+      stateFile: typeof report.stateFile === "string" ? report.stateFile : null,
+      nextActions: Array.isArray(report.nextActions) ? report.nextActions : null,
       readAt: report.readAt ?? null,
     };
   }
@@ -301,6 +313,8 @@ export function supervisionSnapshot(report) {
     updatedAt: doc.updatedAt ?? null,
     monitor: doc.monitor ?? null,
     needsHuman: needsHumanInfo(report),
+    stateFile: typeof report.stateFile === "string" ? report.stateFile : null,
+    nextActions: Array.isArray(report.nextActions) ? report.nextActions : null,
     readAt: report.readAt ?? null,
   };
 }
@@ -453,6 +467,35 @@ export function sessionDirFor(session) {
 }
 
 /**
+ * The resolved ae-a8n module namespace a session was opened against
+ * (Issue #433 / ADR-0018 §D2): openSliceSession/openAttachedSliceSession
+ * expose it as `slice.aeA8nModule`; surfaces may also attach it at the
+ * top level. Null for fake sessions and for sessions opened before the
+ * field existed — callers treat null as "no upstream API to prefer".
+ */
+export function aeA8nModuleFor(session) {
+  const mod = session?.aeA8nModule ?? session?.slice?.aeA8nModule ?? null;
+  return mod !== null && typeof mod === "object" ? mod : null;
+}
+
+/**
+ * Delegated supervision read (Issue #433 / ADR-0018 §D2 "委譲"): when
+ * the resolved ae-a8n build exports `supervisionReport`, the upstream
+ * implementation is authoritative — same `(sessionDir, {now,
+ * monitorTtlMs})` call shape, same `ae-a8n.supervision/v1` report
+ * contract (0.7.0+ adds `stateFile`/`nextActions` additively; consumers
+ * read fields, never assume their absence). Builds predating the export
+ * fall back to the local port, which stays until the compat-removal
+ * release — this seam is the delegation path, not a second contract.
+ */
+export function supervisionReportFor(mod, sessionDir, options = {}) {
+  if (supportsSupervisionApi(mod)) {
+    return mod.supervisionReport(sessionDir, options);
+  }
+  return supervisionReport(sessionDir, options);
+}
+
+/**
  * Read the supervision report for an open dev-loop session. Returns
  * null when the session has no ae-a8n session root (fake sessions) —
  * callers treat null as "supervision not applicable", which is honest:
@@ -465,7 +508,7 @@ export function sessionDirFor(session) {
 export function supervisionForSession(session, options = {}) {
   const dir = sessionDirFor(session);
   if (dir === null) return null;
-  return supervisionReport(dir, options);
+  return supervisionReportFor(aeA8nModuleFor(session), dir, options);
 }
 
 /**
@@ -489,6 +532,9 @@ export function supportsSupervisionApi(mod) {
  * or the document's own phase `deadline` passes, whichever is first.
  * The wait is ALWAYS bounded: a missing deadline does not extend it.
  *
+ * @param {object} [options.aeA8n] resolved ae-a8n module namespace —
+ *   when it exports `supervisionReport` the per-poll reads delegate to
+ *   the upstream implementation (Issue #433); absent → local port.
  * @returns {Promise<{timedOut:boolean, deadlineExceeded:boolean, report:object}>}
  */
 export async function waitForSupervisionPhase(sessionDir, {
@@ -497,12 +543,14 @@ export async function waitForSupervisionPhase(sessionDir, {
   intervalMs = 250,
   now = () => new Date(),
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  aeA8n = null,
 } = {}) {
   const started = now().getTime();
   const cap = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 10_000;
   const poll = Number.isFinite(intervalMs) && intervalMs > 0 ? intervalMs : 250;
   const wanted = Array.isArray(phases) ? new Set(phases) : null;
-  let last = supervisionReport(sessionDir, { now: now() });
+  const read = () => supervisionReportFor(aeA8n, sessionDir, { now: now() });
+  let last = read();
   for (;;) {
     const phase = last.status === "observed" ? last.doc.phase : null;
     if (wanted === null || (phase !== null && wanted.has(phase))) {
@@ -518,6 +566,6 @@ export async function waitForSupervisionPhase(sessionDir, {
       return { timedOut: elapsed >= cap && !deadlineExceeded, deadlineExceeded, report: last };
     }
     await sleep(Math.min(poll, cap - elapsed));
-    last = supervisionReport(sessionDir, { now: now() });
+    last = read();
   }
 }

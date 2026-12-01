@@ -244,6 +244,11 @@ export async function openSliceSession(options = {}) {
       // contract evidence (real-run.mjs). Gate already proved they exist.
       negotiateCapabilities: aeA8nMod.negotiateCapabilities,
       assertDispatchAllowed: aeA8nMod.assertDispatchAllowed,
+      // Resolved ae-a8n module namespace (Issue #433): supervision and
+      // other file-contract reads delegate to upstream exports when the
+      // build provides them (a8n-transport/supervision.mjs
+      // supervisionReportFor). Internal — `slice` is never serialized.
+      aeA8nModule: aeA8nMod,
     };
   } catch (error) {
     // Close on EVERY post-launch failure — bounded (a hung transport

@@ -37,7 +37,7 @@ import {
   guardedSupervisionSnapshot,
   attachedTargetGuardVerdict,
 } from "../dev-loop/supervision.mjs";
-import { sessionDirFor } from "../a8n-transport/supervision.mjs";
+import { sessionDirFor, aeA8nModuleFor } from "../a8n-transport/supervision.mjs";
 import { panelAct, validatePanelArgs, PANEL_ACTIONS, PANEL_SCHEMA } from "../dev-loop/gui-panel.mjs";
 import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS, WORKSPACE_SCHEMA } from "../dev-loop/gui-workspace.mjs";
 
@@ -110,7 +110,7 @@ export const TOOLS = [
   {
     name: "ae_supervision",
     description:
-      "Read the ae-a8n GUI-supervision status for a session (ae-a8n.supervision/v1 durable report): phase, observation health, pending requests, and the structured needs-human request (blocking dialog, reason, options, required action, resume path) when a human must act. Read-only — never opens a session, never dispatches, never probes the GUI. Pass sessionRoot to read a specific ae-a8n session dir; otherwise the already-open session's supervision state is reported. monitor-lost/degraded/unavailable health is reported verbatim, never as healthy.",
+      "Read the ae-a8n GUI-supervision status for a session (ae-a8n.supervision/v1 durable report): phase, observation health, pending requests, the structured needs-human request (blocking dialog, reason, options, required action, resume path) when a human must act, plus the upstream machine-readable nextActions/stateFile when the resolved ae-a8n build provides them. Read-only — never opens a session, never dispatches, never probes the GUI. Pass sessionRoot to read a specific ae-a8n session dir; otherwise the already-open session's supervision state is reported. monitor-lost/degraded/unavailable health is reported verbatim, never as healthy.",
     inputSchema: {
       ...OBJECT,
       properties: {
@@ -422,6 +422,17 @@ export async function callTool(name, args = {}, ctx = {}) {
       const phases = Array.isArray(args.waitPhases)
         ? args.waitPhases.filter((p) => typeof p === "string" && p.length > 0)
         : null;
+      // Issue #433: the durable-state decode delegates to the resolved
+      // ae-a8n build's supervisionReport when it exports one. Session-
+      // bound reads use the module the session itself resolved (it may
+      // differ from the npm pin under --ae-a8n-root); dir-addressed
+      // reads resolve lazily through the server — never opening a
+      // session — and degrade to the local port on failure.
+      const supMod = (openSession !== null && explicitRoot === null
+        ? aeA8nModuleFor(openSession)
+        : null) ?? (typeof ctx.resolveSupervisionModule === "function"
+        ? await ctx.resolveSupervisionModule()
+        : null);
       let snapshot = null;
       let wait = null;
       if (dir !== null) {
@@ -446,6 +457,7 @@ export async function callTool(name, args = {}, ctx = {}) {
           const outcome = await awaitSupervisionPhaseForDir(dir, {
             timeoutMs: waitMs,
             phases: phases !== null && phases.length > 0 ? phases : undefined,
+            aeA8n: supMod,
           });
           const after = await guardCheck();
           snapshot = after.ok ? outcome.snapshot : {
@@ -461,7 +473,7 @@ export async function callTool(name, args = {}, ctx = {}) {
           // report is only served for a proven attached target.
           snapshot = await guardedSupervisionSnapshot(openSession);
         } else {
-          snapshot = supervisionSnapshotForDir(dir);
+          snapshot = supervisionSnapshotForDir(dir, { aeA8n: supMod });
         }
       }
       return toolResult({
