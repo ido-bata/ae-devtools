@@ -67,7 +67,7 @@ import {
   verifyHostExit,
 } from "./orchestrator.mjs";
 import { resolveAeA8n } from "../a8n-transport/ae-a8n-resolve.mjs";
-import { supervisionReport } from "../a8n-transport/supervision.mjs";
+import { supervisionReportFor } from "../a8n-transport/supervision.mjs";
 import {
   RUNS_DIR,
   RUN_ID_RE,
@@ -371,7 +371,10 @@ async function main() {
     // report can only escalate the verdict (needs-human → quarantined,
     // monitor-lost → unknown), never downgrade it.
     const supDir = supervisionDirFor(flags, loaded.marker);
-    const readSupervision = supDir === null ? null : () => supervisionReport(supDir);
+    // Issue #433: delegate the durable-state decode to the resolved
+    // ae-a8n build's supervisionReport when it exports one; the local
+    // port stays the fallback for builds predating the export.
+    const readSupervision = supDir === null ? null : () => supervisionReportFor(a8n, supDir);
 
     const gui = new a8n.MacGuiRecovery({ session, pid, screenshotDir: shotDir, allowConsoleSession: allowConsole });
     const recovery = new a8n.MacHostRecovery({
@@ -411,7 +414,7 @@ async function main() {
     emit({
       schema: "ae-devtools.recovery-orchestrator.observe/v1",
       ...state,
-      ...(supDir !== null ? { supervision: supervisionReport(supDir) } : {}),
+      ...(supDir !== null ? { supervision: supervisionReportFor(a8n, supDir) } : {}),
     });
     return state.ok ? 0 : 1;
   }
@@ -453,7 +456,7 @@ async function main() {
       // Durable supervision report when --session-root names the session
       // dir (Issue #408): recorded on the result and gating "clean" —
       // monitor-lost/degraded is never a clean bill.
-      supervision: supDir !== null ? supervisionReport(supDir) : null,
+      supervision: supDir !== null ? supervisionReportFor(a8n, supDir) : null,
     });
     emit(result);
     return result.verdict === "clean" || result.verdict === "crash-verified" ? 0 : 1;

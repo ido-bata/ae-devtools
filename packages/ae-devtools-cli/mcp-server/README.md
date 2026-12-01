@@ -52,6 +52,17 @@ reports `unsupported` until the drag vehicle lands), and the tool
 returns `ae-devtools.workspace/v1` with the same honest status +
 `nextActions` contract. `consent:"grant"` is required for every action.
 
+`ae_supervision` (Issue #409, delegation per #433 / ADR-0018) reads the
+durable `ae-a8n.supervision/v1` report — phase, observation health,
+needs-human detail — for an explicit `sessionRoot` or the already-open
+session. The decode delegates to the resolved ae-a8n build's
+`supervisionReport` (the session's own module for session-bound reads;
+the server's `--ae-a8n-root`/npm resolution for dir-addressed reads,
+never opening a session). When the build provides them, upstream
+`stateFile`/`nextActions` ride the snapshot verbatim; builds predating
+the export fall back to the local file-contract port. `waitMs` +
+`waitPhases` give a bounded phase wait honouring the document deadline.
+
 ## Protocol
 
 Implemented JSON-RPC methods: `initialize`, `ping`, `tools/list`,

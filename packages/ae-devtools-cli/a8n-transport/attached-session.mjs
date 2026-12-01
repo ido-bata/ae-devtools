@@ -849,6 +849,10 @@ export async function openAttachedSliceSession(options = {}) {
           },
       negotiateCapabilities: aeA8nMod.negotiateCapabilities,
       assertDispatchAllowed: aeA8nMod.assertDispatchAllowed,
+      // Resolved ae-a8n module namespace (Issue #433) — see
+      // a8n-transport/session.mjs; supervision reads delegate to
+      // upstream exports when the build provides them.
+      aeA8nModule: aeA8nMod,
     };
   } catch (error) {
     let closeError = null;

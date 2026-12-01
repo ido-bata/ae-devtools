@@ -41,6 +41,7 @@ import { parseArgs, missingFlagValue } from "../devtools-cli/argv.mjs";
 import { closeSessionWithTimeout, parseCloseTimeoutMs } from "../dev-loop/session-close.mjs";
 import { createSurfaceGuard } from "../dev-loop/surface-guard.mjs";
 import { lazyConsentAudit } from "../trusted-execution/consent-audit.mjs";
+import { resolveAeA8n } from "../a8n-transport/ae-a8n-resolve.mjs";
 
 export const SERVER_NAME = "ae-devtools-mcp";
 // Single source of truth for the published version — avoids the drift
@@ -160,6 +161,23 @@ export function createServer(opts = {}) {
     failed: sessionFailed,
   });
 
+  // Issue #433: dir-addressed supervision reads (ae_supervision
+  // sessionRoot / wait paths that never opened a session) delegate the
+  // durable-state decode to the resolved ae-a8n build's supervisionReport
+  // when it exports one — same resolution as sessions (--ae-a8n-root
+  // overrides the npm pin). Lazy + memoized; a resolution failure
+  // degrades to the local file-contract port, never to a fabricated
+  // report, and never opens a session.
+  let supervisionModulePromise = null;
+  const resolveSupervisionModule = () => {
+    if (!supervisionModulePromise) {
+      supervisionModulePromise = resolveAeA8n(sessionOptions)
+        .then((r) => r?.mod ?? null)
+        .catch(() => null);
+    }
+    return supervisionModulePromise;
+  };
+
   async function close() {
     if (!sessionPromise) return true;
     let closeFailed = false;
@@ -236,6 +254,7 @@ export function createServer(opts = {}) {
             getSession,
             sessionKind,
             peekSession,
+            resolveSupervisionModule,
             // Request lifecycle events land in the a8n run-guard marker
             // when one exists (Issue #198); inert for fake sessions.
             onRequestEvent: (ev) => guard.request(ev),

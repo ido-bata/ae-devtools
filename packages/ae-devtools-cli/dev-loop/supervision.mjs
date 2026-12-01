@@ -17,8 +17,9 @@
  *     reads files, it never takes a lease or mutates the host.
  */
 import {
+  aeA8nModuleFor,
   supervisionForSession,
-  supervisionReport,
+  supervisionReportFor,
   supervisionSnapshot,
   supervisionStatePath,
   sessionDirFor,
@@ -26,7 +27,9 @@ import {
 } from "../a8n-transport/supervision.mjs";
 
 export {
+  aeA8nModuleFor,
   supervisionForSession,
+  supervisionReportFor,
   supervisionSnapshot,
   supervisionStatePath,
   waitForSupervisionPhase,
@@ -61,7 +64,9 @@ export function supervisionSnapshotForSession(session, options = {}) {
  */
 export function supervisionSnapshotForDir(sessionDir, options = {}) {
   if (typeof sessionDir !== "string" || sessionDir.length === 0) return null;
-  return supervisionSnapshot(supervisionReport(sessionDir, options));
+  // options.aeA8n (resolved module) delegates the decode/health read to
+  // the upstream export when the build provides it (Issue #433).
+  return supervisionSnapshot(supervisionReportFor(options?.aeA8n ?? null, sessionDir, options));
 }
 
 /**
@@ -75,6 +80,7 @@ export async function awaitSupervisionPhaseForDir(sessionDir, {
   timeoutMs = 5_000,
   intervalMs = 250,
   phases = BLOCKING_SUPERVISION_PHASES,
+  aeA8n = null,
 } = {}) {
   if (typeof sessionDir !== "string" || sessionDir.length === 0) {
     return { timedOut: false, deadlineExceeded: false, snapshot: null };
@@ -83,6 +89,7 @@ export async function awaitSupervisionPhaseForDir(sessionDir, {
     phases,
     timeoutMs,
     intervalMs,
+    aeA8n,
   });
   return {
     timedOut: outcome.timedOut,
@@ -193,7 +200,7 @@ export async function guardedSupervisionSnapshot(session, options = {}) {
       );
     }
   }
-  return supervisionSnapshot(supervisionReport(dir, options));
+  return supervisionSnapshot(supervisionReportFor(aeA8nModuleFor(session), dir, options));
 }
 
 /**
@@ -220,6 +227,7 @@ export async function awaitSupervisionClassification(session, {
     phases,
     timeoutMs,
     intervalMs,
+    aeA8n: aeA8nModuleFor(session),
   });
   return {
     timedOut: outcome.timedOut,
