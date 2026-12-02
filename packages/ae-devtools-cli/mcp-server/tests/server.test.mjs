@@ -133,7 +133,7 @@ test("tools/list exposes the dev-loop tools including ae_session", async () => {
   const c = makeClient();
   const res = await c.request("tools/list");
   const names = res.result.tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["ae_discover", "ae_execute", "ae_inspect", "ae_panel", "ae_session", "ae_supervision", "ae_verify", "ae_workspace"]);
+  assert.deepEqual(names, ["ae_discover", "ae_evidence", "ae_execute", "ae_inspect", "ae_panel", "ae_session", "ae_supervision", "ae_verify", "ae_workspace"]);
   for (const t of res.result.tools) {
     assert.equal(t.inputSchema.type, "object");
     assert.ok(t.description.length > 0);
@@ -1081,7 +1081,7 @@ test("spawned server over real stdio: initialize → tools → execute → verif
     child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
 
     const list = await request("tools/list");
-    assert.equal(list.result.tools.length, 8);
+    assert.equal(list.result.tools.length, 9);
 
     const ex = await request("tools/call", {
       name: "ae_execute",
@@ -1265,4 +1265,113 @@ test("ae_supervision prefers the open session's own ae-a8n module over the serve
   assert.equal(serverModCalls.length, 0, "server resolver must not be consulted for session-bound reads");
   assert.equal(payload.supervision.phase, "blocked");
   rmSync(dir, { recursive: true, force: true });
+});
+
+// ---- ae_evidence (Issue #439 / ae-a8n#346) ----
+
+test("ae_evidence without consent is refused BEFORE any session opens", async () => {
+  const { factory, calls } = countingSessionFactory();
+  const c = makeClient({ sessionFactory: factory });
+  for (const consent of [undefined, "deny"]) {
+    const { payload, isError } = toolPayload(await c.request("tools/call", {
+      name: "ae_evidence",
+      arguments: { action: "document", ...(consent === undefined ? {} : { consent }) },
+    }));
+    assert.equal(isError, true);
+    assert.equal(payload.status, "refused");
+    assert.equal(payload.reason, "CONSENT_NOT_GRANTED");
+    assert.equal(payload.dispatched, false);
+  }
+  assert.equal(calls.count, 0, "denied ae_evidence calls must not open a session");
+  await c.server.close();
+});
+
+test("ae_evidence validates action input BEFORE opening a session", async () => {
+  const { factory, calls } = countingSessionFactory();
+  const c = makeClient({ sessionFactory: factory });
+  for (const args of [
+    { action: "bogus", consent: "grant" },
+    { action: "join", consent: "grant" },                              // missing requestId
+    { action: "join", requestId: "  ", consent: "grant" },            // blank requestId
+    { action: "setRefs", consent: "grant" },                          // missing refs
+    { action: "setRefs", refs: [], consent: "grant" },                 // non-object refs
+    { action: "recordStart", consent: "grant" },                      // missing scope
+    { action: "recordStart", scope: { kind: "screen" }, consent: "grant" }, // bad kind
+    { action: "recordStop", consent: "grant" },                       // missing id
+  ]) {
+    const res = await c.request("tools/call", { name: "ae_evidence", arguments: args });
+    assert.equal(res.result.isError, true);
+    assert.match(res.result.content[0].text, /requestId|refs|scope|id|action must be one of/);
+  }
+  assert.equal(calls.count, 0, "usage errors must never open a session");
+  await c.server.close();
+});
+
+test("ae_evidence on fake session reports unavailable honestly", async () => {
+  const c = makeClient();
+  const { payload, isError } = toolPayload(await c.request("tools/call", {
+    name: "ae_evidence",
+    arguments: { action: "capabilities", consent: "grant" },
+  }));
+  assert.equal(isError, true);
+  assert.equal(payload.evidence.schema, "ae-devtools.evidence/v1");
+  assert.equal(payload.evidence.status, "unavailable");
+  assert.equal(payload.evidence.dispatched, false);
+  assert.equal(payload.session.kind, "fake");
+  assert.equal(payload.session.evidenceLevel, "fake/mock only");
+  assert.ok(payload.evidence.nextActions.length > 0);
+  await c.server.close();
+});
+
+test("ae_evidence dispatches to the session evidence handle and passes RecordingError through", async () => {
+  const evidenceHandle = {
+    available: true,
+    reason: null,
+    evidence: () => ({
+      document: () => ({ schema: "ae-a8n.gui-evidence/v1", segments: [{ id: "seg-1" }] }),
+      consumerRefs: () => null,
+      setConsumerRefs: () => ({}),
+      consumerArtifacts: () => [],
+      joinOperation: (requestId) => ({ requestId, sameRun: { verified: true, checks: [] } }),
+      discoverRenderOutputs: async () => ({ added: [] }),
+    }),
+    record: () => ({
+      start: async () => { const e = new Error("no grant"); e.code = "unauthorized"; throw e; },
+      stop: async () => ({ segment: { playable: true } }),
+      active: () => [],
+    }),
+  };
+  const factory = async () => ({
+    ...fakeA8nSession(),
+    evidence: evidenceHandle,
+  });
+  const c = makeClient({ sessionFactory: factory });
+
+  const doc = toolPayload(await c.request("tools/call", {
+    name: "ae_evidence", arguments: { action: "document", consent: "grant" },
+  }));
+  assert.equal(doc.isError, false);
+  assert.equal(doc.payload.evidence.status, "ok");
+  assert.equal(doc.payload.evidence.result.segments[0].id, "seg-1");
+
+  const join = toolPayload(await c.request("tools/call", {
+    name: "ae_evidence", arguments: { action: "join", requestId: "req-9", consent: "grant" },
+  }));
+  assert.equal(join.isError, false);
+  assert.equal(join.payload.evidence.result.sameRun.verified, true);
+
+  const start = toolPayload(await c.request("tools/call", {
+    name: "ae_evidence",
+    arguments: {
+      action: "recordStart",
+      scope: { kind: "display" },
+      options: { authorization: { scopes: ["display"], sessionKinds: ["console"], grantedBy: "t" } },
+      consent: "grant",
+    },
+  }));
+  assert.equal(start.isError, true);
+  assert.equal(start.payload.evidence.status, "error");
+  assert.equal(start.payload.evidence.error.code, "unauthorized");
+  assert.match(start.payload.evidence.nextActions[0], /§5\.7|authorization/);
+  await c.server.close();
 });

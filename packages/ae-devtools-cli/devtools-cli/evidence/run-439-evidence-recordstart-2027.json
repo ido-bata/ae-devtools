@@ -1,0 +1,32 @@
+{
+  "schema": "ae-devtools.evidence/v1",
+  "action": "recordStart",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "dd7e1f8eb64f7a3ccbeedcd1962c82d770344f90",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-02T00:23:28.847Z",
+  "status": "ok",
+  "result": {
+    "id": "seg-001",
+    "t0EpochMs": 1796171008847,
+    "t0MonoMs": 16837.181084,
+    "scope": {
+      "kind": "session",
+      "sessionKind": "console"
+    },
+    "actualScope": {
+      "kind": "display"
+    }
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

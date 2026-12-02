@@ -30,6 +30,7 @@ import { lazyConsentAudit } from "../trusted-execution/consent-audit.mjs";
 import { recordsFromExecuteResult, buildPublishPlan } from "./diagnostics.mjs";
 import { PANEL_MUTATING_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { WORKSPACE_MUTATING_ACTIONS } from "../dev-loop/gui-workspace.mjs";
+import { EVIDENCE_MUTATING_ACTIONS } from "../dev-loop/gui-evidence.mjs";
 import { buildAttachConfig, writeLaunchJson } from "../vscode-debugger/src/gen.mjs";
 import { validateLaunchJson, hasErrors } from "../vscode-debugger/src/schema.mjs";
 import { runPreflight } from "../vscode-debugger/src/preflight.mjs";
@@ -376,6 +377,42 @@ export function createController(options = {}) {
         return uiDeclined(`workspace '${action}' consent declined`);
       }
       return tool("ae_workspace", { action, name, request, expected, consent: "grant" });
+    },
+
+    /**
+     * ae-a8n GUI-evidence surface (Issue #439 / ae-a8n#346): document /
+     * refs / setRefs / artifacts / join / discover / recordStart /
+     * recordStop / recordActive / capabilities via the ae_evidence MCP
+     * tool — the same dev-loop/gui-evidence.mjs adapter the CLI uses.
+     * NOT a registry dispatch: it never crosses runOperation; ae-a8n's
+     * §5.7 recording-authorization gate applies host-side and
+     * options.authorization passes through VERBATIM. One UI consent
+     * confirm gates every action — even read-only ones lazily open a
+     * session that can launch AE; state-changing actions are modal.
+     */
+    async evidence({ action, requestId, refs, scope, options, id } = {}) {
+      if (typeof action !== "string" || action.length === 0) {
+        return {
+          schema: EXTENSION_SCHEMA,
+          status: "refused",
+          stage: "adapter",
+          reason: "USAGE",
+          detail: "ae-devtools.evidence requires an action (capabilities|document|refs|setRefs|artifacts|join|discover|recordStart|recordStop|recordActive)",
+          dispatched: false,
+        };
+      }
+      const mutating = EVIDENCE_MUTATING_ACTIONS.includes(action);
+      const consent = await ui.confirm({
+        title: `Evidence ${action} on ${sessionKind} session?`,
+        detail: mutating
+          ? `'${action}' CHANGES evidence/recording state (recording lifecycle, consumerRefs, or render discovery). The §5.7 authorization grant is forwarded verbatim — this command never mints consent.`
+          : `'${action}' reads the ae-a8n GUI-evidence index. Opening the session can launch AE; evidence level is NOT upgraded by this command.`,
+        modal: true,
+      });
+      if (!consent) {
+        return uiDeclined(`evidence '${action}' consent declined`);
+      }
+      return tool("ae_evidence", { action, requestId, refs, scope, options, id, consent: "grant" });
     },
 
     /**

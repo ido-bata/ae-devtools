@@ -19,6 +19,7 @@
     "onCommand:ae-devtools.verify",
     "onCommand:ae-devtools.panel",
     "onCommand:ae-devtools.workspace",
+    "onCommand:ae-devtools.evidence",
     "onCommand:ae-devtools.sessionStatus",
     "onCommand:ae-devtools.supervision",
     "onCommand:ae-devtools.debug.setup",
@@ -54,6 +55,11 @@
       {
         "command": "ae-devtools.workspace",
         "title": "AE DevTools: Workspace (observe/switch/arrange)",
+        "category": "AE DevTools"
+      },
+      {
+        "command": "ae-devtools.evidence",
+        "title": "AE DevTools: Evidence (document/join/record)",
         "category": "AE DevTools"
       },
       {
