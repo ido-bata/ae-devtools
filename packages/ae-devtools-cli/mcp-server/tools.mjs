@@ -41,6 +41,7 @@ import { sessionDirFor, aeA8nModuleFor } from "../a8n-transport/supervision.mjs"
 import { panelAct, validatePanelArgs, PANEL_ACTIONS, PANEL_SCHEMA } from "../dev-loop/gui-panel.mjs";
 import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS, WORKSPACE_SCHEMA } from "../dev-loop/gui-workspace.mjs";
 import { evidenceAct, validateEvidenceArgs, EVIDENCE_ACTIONS, EVIDENCE_SCHEMA } from "../dev-loop/gui-evidence.mjs";
+import { inputAct, validateInputArgs, INPUT_ACTIONS, INPUT_SCHEMA } from "../dev-loop/gui-input.mjs";
 
 export const MCP_SCHEMA = "ae-devtools.mcp/v1";
 
@@ -177,6 +178,28 @@ export const TOOLS = [
           description: "recordStart only: RecordStartOptions — {maxDurationMs?, fps?, exclude?, authorization?}; authorization is the §5.7 grant {scopes:[...], sessionKinds:[...], grantedBy} passed through verbatim",
         },
         id: { ...STRING, description: "recordStop only: segment id from recordStart/recordActive" },
+        consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
+      },
+      required: ["action", "consent"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ae_input",
+    description:
+      "Operate the ae-a8n OS-input surface (ae.inputCapabilities / ae.input(locator)) — capabilities, identify, imeModeQuery, clipboardRead, compositionObserve, focus, press, keyDown, keyUp, typeSequential, typeDirect, selectAll, replace, deleteBackward, deleteForward, clipboardWrite, imeModeSelect, click, drag, scroll, hover. NOT a registry op: never crosses runOperation/ExtendScript; ae-a8n's inputMutationGate, GUI lease, three-step focus proof and §5.5 cleanup apply host-side — mutations return the InputAuditRecord verdict verbatim (a refusal is evidence, not an exception). Requires consent:\"grant\" for every action — even read-only actions lazily open the session (which can launch AE). Returns ae-devtools.input/v1 with status ok/unavailable/unsupported/refused/error and nextActions — InputError codes (incl. blocked-foreign-focus/focus-lost) and A8N-UNK-001 pass through verbatim; UNKNOWN outcomes are never retried.",
+    inputSchema: {
+      ...OBJECT,
+      properties: {
+        action: { ...STRING, description: "capabilities | identify | imeModeQuery | clipboardRead | compositionObserve | focus | press | keyDown | keyUp | typeSequential | typeDirect | selectAll | replace | deleteBackward | deleteForward | clipboardWrite | imeModeSelect | click | drag | scroll | hover", enum: [...INPUT_ACTIONS] },
+        locator: {
+          ...OBJECT,
+          description: "PanelLocator naming the input surface — same vocabulary as ae_panel identify (title/titleMatch/role/subrole/windowNumber). Required for every action except capabilities",
+        },
+        args: {
+          ...OBJECT,
+          description: "Per-action arguments: press/keyDown/keyUp {key,modifiers?,times?}; typeSequential/typeDirect/clipboardWrite {text}; replace {text,entry?}; deleteBackward/deleteForward {count?}; imeModeSelect {mode}; click {x?,y?,button?}; drag {from:{x,y},to:{x,y}}; scroll/hover/compositionObserve options object",
+        },
         consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
       },
       required: ["action", "consent"],
@@ -599,6 +622,32 @@ export async function callTool(name, args = {}, ctx = {}) {
         schema: MCP_SCHEMA,
         session: sessionBlock(session),
         evidence: { schema: EVIDENCE_SCHEMA, ...payload },
+      }, payload.status !== "ok");
+    }
+    case "ae_input": {
+      if (args.consent !== "grant") {
+        return toolResult(consentRefusal(`ae_input('${args.action ?? "?"}')`, args.consent), true);
+      }
+      // Validate action input BEFORE getSession — malformed args must
+      // never open/launch a session just to discover a usage error.
+      let validated;
+      try {
+        validated = validateInputArgs(typeof args.action === "string" ? args.action : "", {
+          locator: args.locator,
+          args: args.args,
+        });
+      } catch (error) {
+        return toolResult({ schema: MCP_SCHEMA, error: String(error?.message ?? error) }, true);
+      }
+      const session = await ctx.getSession();
+      const payload = await inputAct(session, {
+        action: args.action,
+        ...validated,
+      });
+      return toolResult({
+        schema: MCP_SCHEMA,
+        session: sessionBlock(session),
+        input: { schema: INPUT_SCHEMA, ...payload },
       }, payload.status !== "ok");
     }
     default:

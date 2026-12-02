@@ -1454,4 +1454,73 @@ t("evidence run leaves no run marker after clean close (residue parity)", async 
   assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
 });
 
+
+// ---- input command (Issue #437 / ae-a8n#344) ----
+
+t("input refuses without --consent grant before any session opens", () => {
+  const r = run(["input", "identify", "--locator", '{"title":"x"}', "--session", "fake"]);
+  assert.equal(r.code, 2);
+  assert.equal(r.body.schema, "ae-devtools.input/v1");
+  assert.equal(r.body.status, "refused");
+  assert.equal(r.body.reason, "CONSENT_NOT_GRANTED");
+  assert.equal(r.body.dispatched, false);
+});
+
+t("input on fake session reports unavailable honestly (no ae-a8n host)", () => {
+  const r = run(["input", "identify", "--locator", '{"title":"x"}', "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.schema, "ae-devtools.input/v1");
+  assert.equal(r.body.status, "unavailable");
+  assert.equal(r.body.dispatched, false);
+  assert.ok(r.body.cleanup, "input runs still settle session cleanup");
+});
+
+t("input capabilities on fake session is unavailable, not a fabricated matrix", () => {
+  const r = run(["input", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.body.status, "unavailable");
+  assert.equal(r.body.dispatched, false);
+  assert.match(r.body.nextActions[0], /--session a8n/);
+});
+
+t("input usage errors refuse BEFORE session open (bad action / locator / args)", () => {
+  const badAction = run(["input", "bogus", "--consent", "grant"]);
+  assert.equal(badAction.code, 2);
+  assert.match(badAction.body.error, /usage: input/);
+
+  const noLocator = run(["input", "identify", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noLocator.code, 2);
+  assert.equal(noLocator.body.code, "USAGE");
+  assert.match(noLocator.body.message, /locator must be an object/);
+
+  const badLocatorJson = run(["input", "identify", "--locator", "{oops", "--session", "fake", "--consent", "grant"]);
+  assert.equal(badLocatorJson.code, 2);
+  assert.match(badLocatorJson.body.message, /--locator is not valid JSON/);
+
+  const emptyLocator = run(["input", "identify", "--locator", "{}", "--session", "fake", "--consent", "grant"]);
+  assert.equal(emptyLocator.code, 2);
+  assert.equal(emptyLocator.body.code, "USAGE");
+
+  const badArgsJson = run(["input", "press", "--locator", '{"title":"x"}', "--args", "{oops", "--session", "fake", "--consent", "grant"]);
+  assert.equal(badArgsJson.code, 2);
+  assert.match(badArgsJson.body.message, /--args is not valid JSON/);
+
+  const noKey = run(["input", "press", "--locator", '{"title":"x"}', "--session", "fake", "--consent", "grant"]);
+  assert.equal(noKey.code, 2);
+  assert.equal(noKey.body.code, "USAGE");
+  assert.match(noKey.body.message, /args\.key/);
+
+  const noText = run(["input", "typeDirect", "--locator", '{"title":"x"}', "--session", "fake", "--consent", "grant"]);
+  assert.equal(noText.code, 2);
+  assert.equal(noText.body.code, "USAGE");
+  assert.match(noText.body.message, /args\.text/);
+});
+
+t("input run leaves no run marker after clean close (residue parity)", async () => {
+  freshRunsDir();
+  const r = run(["input", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  const markers = await listRuns({ dir: RUNS_DIR });
+  assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
+});
+
 await finish("tests passed");

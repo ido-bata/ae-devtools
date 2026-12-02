@@ -119,6 +119,7 @@ import { awaitSupervisionClassification, guardedSupervisionSnapshot, attachedTar
 import { panelAct, validatePanelArgs, PANEL_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS } from "../dev-loop/gui-workspace.mjs";
 import { evidenceAct, validateEvidenceArgs, EVIDENCE_ACTIONS } from "../dev-loop/gui-evidence.mjs";
+import { inputAct, validateInputArgs, INPUT_ACTIONS } from "../dev-loop/gui-input.mjs";
 import {
   supervisionReportFor,
   supervisionSnapshot,
@@ -1093,8 +1094,135 @@ async function main() {
       emit(payload ?? { schema: "ae-devtools.cli.error/v1", code: "NO_RESULT" });
       return code;
     }
+    case "input": {
+      // ae-a8n OS-input surface (Issue #437 / ae-a8n#344): NOT a
+      // registry dispatch — inputAct reaches ae.inputCapabilities /
+      // ae.input(locator) directly on the session's ae-a8n host.
+      // Consent is required for EVERY action; mutations return the
+      // host's InputAuditRecord verdict verbatim (a refusal is
+      // evidence, not an exception). inputMutationGate, focus proof,
+      // GUI lease and cleanup all stay host-side — never bypassed.
+      const action = rest[0];
+      if (!action || !INPUT_ACTIONS.includes(action)) {
+        emit({ error: `usage: input <${INPUT_ACTIONS.join("|")}> [--locator '<json>'] [--args '<json>'] --consent grant [session/cleanup flags]` });
+        return 2;
+      }
+      if (flags.consent !== "grant") {
+        emit({
+          schema: "ae-devtools.input/v1",
+          status: "refused",
+          stage: "consent",
+          reason: "CONSENT_NOT_GRANTED",
+          detail: `input '${action}' requires --consent grant; got ${JSON.stringify(flags.consent ?? null)}. Default is deny — this refusal happened before any session was opened.`,
+          dispatched: false,
+        });
+        return 2;
+      }
+      const parseJsonFlag = (name) => {
+        if (typeof flags[name] !== "string") return { ok: true, value: undefined };
+        try { return { ok: true, value: JSON.parse(flags[name]) }; }
+        catch { return { ok: false }; }
+      };
+      for (const name of ["locator", "args"]) {
+        if (!parseJsonFlag(name).ok) {
+          emit({ schema: "ae-devtools.cli.error/v1", code: "USAGE", message: `--${name} is not valid JSON` });
+          return 2;
+        }
+      }
+      const locatorArg = parseJsonFlag("locator");
+      const argsArg = parseJsonFlag("args");
+      // Pre-validate action input BEFORE the run marker / session open —
+      // malformed args must never launch AE just to discover a usage
+      // error (same discipline as --project-file / panel locator).
+      let validated;
+      try {
+        validated = validateInputArgs(action, {
+          locator: locatorArg.value,
+          args: argsArg.value,
+        });
+      } catch (e) {
+        emit({ schema: "ae-devtools.cli.error/v1", code: e.code ?? "USAGE", message: String(e?.message ?? e) });
+        return 2;
+      }
+      const sessionKind = flags.session ?? "fake";
+      if (sessionKind !== "fake" && sessionKind !== "a8n" && sessionKind !== "a8n-attached") {
+        emit({ schema: "ae-devtools.cli.error/v1", code: "USAGE", message: `unknown --session '${flags.session}' (fake|a8n|a8n-attached)` });
+        return 2;
+      }
+      const guard = await beginRun({
+        dir: RUNS_DIR, sessionKind, argv: [cmd, ...rest], surface: "cli",
+      });
+      state.guard = { dir: RUNS_DIR, runId: guard.runId };
+      let code = 2;
+      let payload;
+      try {
+        state.session = await openSession(flags, allowMutationOps);
+        markSession(RUNS_DIR, guard.runId, state.session);
+        noteSessionProcess(RUNS_DIR, guard.runId, state.session.processEvidence ?? {});
+        let ev;
+        let usageFailed = false;
+        try {
+          ev = await inputAct(state.session, { action, ...validated });
+        } catch (e) {
+          usageFailed = true;
+          ev = {
+            schema: "ae-devtools.input/v1",
+            status: "error",
+            error: { name: "UsageError", code: "USAGE", message: String(e?.message ?? e) },
+            nextActions: [],
+            dispatched: false,
+          };
+        }
+        payload = {
+          ...ev,
+          session: {
+            ...(state.session.meta ?? {}),
+            kind: state.session.kind,
+            evidenceLevel: state.session.evidenceLevel,
+            ownership: state.session.ownership?.kind ?? state.session.meta?.ownership ?? null,
+          },
+          at: new Date().toISOString(),
+        };
+        code = usageFailed ? 2 : ev.status === "ok" ? 0 : 1;
+      } catch (e) {
+        payload = {
+          schema: "ae-devtools.cli.error/v1",
+          runId: guard.runId,
+          code: e.code ?? "CLI_ERROR",
+          message: String(e?.message ?? e),
+        };
+        code = 2;
+        if (!state.session && state.guard) {
+          endRun(RUNS_DIR, guard.runId, "open-failed");
+          state.guard = null;
+        }
+      }
+      const cleanupResult = await cleanup();
+      if (payload && typeof payload === "object") {
+        payload.cleanup = {
+          attempted: cleanupResult.attempted,
+          ok: cleanupResult.ok,
+          error: cleanupResult.error,
+          quit: cleanupResult.result?.quit ?? null,
+        };
+      }
+      if (typeof flags.out === "string" && payload) {
+        try {
+          writeFileSync(flags.out, JSON.stringify(payload, null, 2));
+          try { attachEvidence(RUNS_DIR, guard.runId, { file: resolve(flags.out) }); } catch { /* marker link is best-effort */ }
+        } catch (e) {
+          process.stderr.write(`warning: could not write --out ${flags.out}: ${e.message}\n`);
+        }
+      }
+      if (cleanupResult.ok === false) {
+        process.stderr.write(`warning: session cleanup failed: ${cleanupResult.error}\n`);
+        code = cleanupResult.attempted ? 3 : code;
+      }
+      emit(payload ?? { schema: "ae-devtools.cli.error/v1", code: "NO_RESULT" });
+      return code;
+    }
     default:
-      process.stderr.write("usage: cli.mjs <doctor|discover|inspect|execute|verify|runs|reap|diagnose|supervision|panel|workspace|evidence> ...\n");
+      process.stderr.write("usage: cli.mjs <doctor|discover|inspect|execute|verify|runs|reap|diagnose|supervision|panel|workspace|evidence|input> ...\n");
       return 2;
   }
 }

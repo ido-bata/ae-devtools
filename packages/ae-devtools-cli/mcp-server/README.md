@@ -62,6 +62,20 @@ mints consent. The tool returns `ae-devtools.evidence/v1` with the same
 honest status + `nextActions` contract. `consent:"grant"` is required
 for every action.
 
+`ae_input` (Issue #437 / ae-a8n#344) exposes the ae-a8n OS-input
+surface — `capabilities`/`identify`/`imeModeQuery`/`clipboardRead`/
+`compositionObserve` plus gated mutations (`focus`/`press`/`keyDown`/
+`keyUp`/`typeSequential`/`typeDirect`/`selectAll`/`replace`/
+`deleteBackward`/`deleteForward`/`clipboardWrite`/`imeModeSelect`/
+`click`/`drag`/`scroll`/`hover`) — directly on the session host, never
+through the JSX registry. It is not a registry op: ae-a8n's
+`inputMutationGate`, GUI lease, three-step focus proof and §5.5
+cleanup apply host-side, and mutations return the `InputAuditRecord`
+verdict verbatim — a refusal is evidence, not an exception. The tool
+returns `ae-devtools.input/v1` with the same honest status +
+`nextActions` contract. `consent:"grant"` is required for every
+action.
+
 `ae_supervision` (Issue #409, delegation per #433 / ADR-0018) reads the
 durable `ae-a8n.supervision/v1` report — phase, observation health,
 needs-human detail — for an explicit `sessionRoot` or the already-open

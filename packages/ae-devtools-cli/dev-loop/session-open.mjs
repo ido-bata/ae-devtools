@@ -26,6 +26,7 @@ import { openFakeSession } from "../devtools-cli/fake-session.mjs";
 import { createGuiPanel } from "./gui-panel.mjs";
 import { createGuiWorkspace } from "./gui-workspace.mjs";
 import { createGuiEvidence } from "./gui-evidence.mjs";
+import { createGuiInput } from "./gui-input.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXP = join(HERE, "..");
@@ -58,6 +59,8 @@ export async function openSession(kind = "fake", options = {}) {
       ...s, meta: s.meta ?? null, slice: null, policy: null, targetGuard: null,
       panel: null,
       workspace: null,
+      evidence: null,
+      input: null,
       hostProjectGuard: null, hostProjectGuardRequired: false,
     };
   }
@@ -122,6 +125,11 @@ export async function openSession(kind = "fake", options = {}) {
       // the record lifecycle — never through the JSX registry. The
       // §5.7 authorization grant passes through verbatim.
       evidence: createGuiEvidence(s.ae),
+      // ae-a8n OS-input surface (Issue #437 / ae-a8n#344): capabilities /
+      // identify / IME+clipboard observe / gated mutations — never
+      // through the JSX registry. inputMutationGate/focus proof/cleanup
+      // stay host-side.
+      input: createGuiInput(s.ae),
       // Host-side project guard (Issue #385): the session-attested
       // app.project.file.fsName forwarded into runOperation, which
       // injects it into the consent-bound source. Required on the
@@ -175,6 +183,8 @@ export async function openSession(kind = "fake", options = {}) {
       workspace: createGuiWorkspace(s.ae),
       // ae-a8n GUI-evidence surface — see a8n-attached above (Issue #439).
       evidence: createGuiEvidence(s.ae),
+      // ae-a8n OS-input surface (Issue #437 / ae-a8n#344).
+      input: createGuiInput(s.ae),
       hostProjectGuard: null,
       hostProjectGuardRequired: false,
     };

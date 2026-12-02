@@ -31,6 +31,7 @@ import { recordsFromExecuteResult, buildPublishPlan } from "./diagnostics.mjs";
 import { PANEL_MUTATING_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { WORKSPACE_MUTATING_ACTIONS } from "../dev-loop/gui-workspace.mjs";
 import { EVIDENCE_MUTATING_ACTIONS } from "../dev-loop/gui-evidence.mjs";
+import { INPUT_MUTATING_ACTIONS } from "../dev-loop/gui-input.mjs";
 import { buildAttachConfig, writeLaunchJson } from "../vscode-debugger/src/gen.mjs";
 import { validateLaunchJson, hasErrors } from "../vscode-debugger/src/schema.mjs";
 import { runPreflight } from "../vscode-debugger/src/preflight.mjs";
@@ -413,6 +414,42 @@ export function createController(options = {}) {
         return uiDeclined(`evidence '${action}' consent declined`);
       }
       return tool("ae_evidence", { action, requestId, refs, scope, options, id, consent: "grant" });
+    },
+
+    /**
+     * ae-a8n OS-input surface (Issue #437 / ae-a8n#344): capabilities /
+     * identify / IME+clipboard observe / gated mutations via the
+     * ae_input MCP tool — the same dev-loop/gui-input.mjs adapter the
+     * CLI uses. NOT a registry dispatch: ae-a8n's inputMutationGate,
+     * GUI lease, focus proof and cleanup apply host-side, and mutation
+     * verdicts pass through verbatim (a refusal is evidence, not an
+     * exception). One UI consent confirm gates every action — even
+     * read-only ones lazily open a session that can launch AE;
+     * state-changing actions are modal.
+     */
+    async input({ action, locator, args } = {}) {
+      if (typeof action !== "string" || action.length === 0) {
+        return {
+          schema: EXTENSION_SCHEMA,
+          status: "refused",
+          stage: "adapter",
+          reason: "USAGE",
+          detail: "ae-devtools.input requires an action (capabilities|identify|imeModeQuery|clipboardRead|compositionObserve|focus|press|keyDown|keyUp|typeSequential|typeDirect|selectAll|replace|deleteBackward|deleteForward|clipboardWrite|imeModeSelect|click|drag|scroll|hover)",
+          dispatched: false,
+        };
+      }
+      const mutating = INPUT_MUTATING_ACTIONS.includes(action);
+      const consent = await ui.confirm({
+        title: `Input ${action} on ${sessionKind} session?`,
+        detail: mutating
+          ? `'${action}' POSTS OS-level input to the After Effects GUI (keys/clicks/text/clipboard). ae-a8n's inputMutationGate, focus proof and cleanup apply host-side — the verdict passes through verbatim; this command never bypasses a gate.`
+          : `'${action}' reads input/IME/clipboard state on the ae-a8n input surface. Opening the session can launch AE; evidence level is NOT upgraded by this command.`,
+        modal: true,
+      });
+      if (!consent) {
+        return uiDeclined(`input '${action}' consent declined`);
+      }
+      return tool("ae_input", { action, locator, args, consent: "grant" });
     },
 
     /**
