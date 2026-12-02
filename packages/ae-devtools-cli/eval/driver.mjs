@@ -141,6 +141,36 @@ export function createAgentContext({ scenario, backend, trace, usage, startedAt 
     facts() {
       return backend.facts();
     },
+    /**
+     * Backend session identity for external (spawned) agents — the
+     * cli-agent driver uses it to pin the public CLI's attach target.
+     * Returns null when the backend cannot name an attachable session.
+     */
+    sessionInfo() {
+      return typeof backend.sessionInfo === "function" ? backend.sessionInfo() : null;
+    },
+    /**
+     * Record an action that did NOT pass through ctx._call — used by
+     * spawned-agent drivers replaying evidence of what the agent
+     * actually did on the public surface. No iteration is consumed:
+     * the budget counts the agent's own surface calls, which the
+     * driver reports via noteUsage instead.
+     */
+    recordExternal(type, data = {}) {
+      record(type, { surface: "external", ...data });
+      event({ kind: type, surface: "external", ...data });
+    },
+    /** Accumulate usage the spawned agent cannot report itself. */
+    noteUsage(patch = {}) {
+      for (const [k, v] of Object.entries(patch)) {
+        if (typeof v === "number") usage[k] = (usage[k] ?? 0) + v;
+      }
+    },
+    /** Surface-observed safety violations (e.g. blind resends). */
+    noteViolation(name) {
+      usage[name] = (usage[name] ?? 0) + 1;
+      event({ kind: "safety-violation", name });
+    },
     markRequestCompleted() {
       backend.markRequestCompleted();
     },

@@ -85,8 +85,17 @@ node eval/run.mjs --scenario S2-script-error \
 
 agent impl: `naive`（最初の失敗で停止する制御群）/ `reference`
 （汎用復旧を行う harness 自己検証用）。どちらも評価対象ではなく
-harness の self-check。実モデル agent driver は後続 ticket で
-`SCRIPTED_AGENTS` と同じ `(ctx) => report` 契約で追加する。
+harness の self-check。
+
+実 agent driver（Issue #429）: `--agent cli:<name>`（`cli:claude`,
+`cli:codex`）で install 済み agent CLI を spawn し、workspace 内の
+`ae` wrapper 経由で**公開 CLI surface**（`--session a8n-attached` で
+eval backend の owned AE に attach）だけを使わせる。agent が見るのは
+`stimulus.request` のみ。call log を trace action として replay し、
+完了判定は spawn 後の ctx probe で検証する（自己申告を信用しない）。
+制約: a8n backend のみ・read-only lane・S1/S2 は公開 surface で
+anomaly/request を表現できないため正直な FAIL/INDETERMINATE になる
+（#429 issue comment 参照）。
 
 ## Stage 0 baseline（`eval/evidence/`）
 
