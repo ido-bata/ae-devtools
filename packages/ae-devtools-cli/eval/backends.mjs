@@ -887,7 +887,19 @@ export async function createA8nBackend({ scenario, installDir, workdir, aeA8nRoo
     async close() {
       state.closeCount += 1;
       try {
-        if (slice) await slice.close({ unsavedChanges: "refuse" });
+        if (slice) {
+          try {
+            await slice.close({ unsavedChanges: "refuse" });
+          } catch {
+            /* fall through to the owned terminate below */
+          }
+          // A blocking modal refuses graceful quit (S3 real-agent
+          // evidence: the owned AE survived close() and the NEXT run
+          // failed with "already running"). Fall back to ae-a8n's
+          // census-proven owned-pid terminate — a no-op report when the
+          // process already exited, never a foreign target.
+          await terminateOwned(slice, { force: true });
+        }
       } finally {
         await endOpenedHandle();
         slice = null;
