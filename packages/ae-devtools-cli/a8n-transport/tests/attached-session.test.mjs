@@ -93,6 +93,12 @@ const openImpl = async (options, sink) => {
         };
       },
       call: async () => { throw new Error("call not used in fixture tests"); },
+      // Optional guiState stub (Issue #454): AE_FIXTURE_GUI_STATE holds
+      // a JSON GuiStateReport; absent → the gate's capability check
+      // skips, matching ae-a8n builds without guiState.
+      ...(process.env.AE_FIXTURE_GUI_STATE
+        ? { guiState: async () => JSON.parse(process.env.AE_FIXTURE_GUI_STATE) }
+        : {}),
       close: async () => { entry.closed += 1; },
       tracePath: "/tmp/fake-a8n-trace.jsonl",
     };
@@ -595,6 +601,53 @@ test("revalidateTarget: stable census + project passes", async () => {
         await s.close();
       }
     });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(workdir, { recursive: true, force: true });
+  }
+});
+
+test("revalidateTarget: guiState blocking window refuses with ATTACHED_MODAL_PRESENT (Issue #454)", async () => {
+  const root = launchFixtureRoot();
+  const workdir = mkdtempSync(join(tmpdir(), "a8n-att-wd-"));
+  const modalReport = JSON.stringify({
+    status: "observed",
+    windows: [
+      { index: 1, title: "ScriptUI Dialog", role: "AXWindow", blocking: true },
+      { index: 2, title: "comp 1", role: "AXWindow", blocking: false },
+    ],
+  });
+  const cleanReport = JSON.stringify({
+    status: "observed",
+    windows: [{ index: 1, title: "Untitled Project", role: "AXWindow", blocking: false }],
+  });
+  try {
+    await withEnvVars(
+      { ...FAKE_EXE_ENV, AE_FIXTURE_GUI_STATE: modalReport },
+      async () => {
+        const s = await openWithProbe(root, workdir, async () => STABLE_ROWS);
+        try {
+          const g = await s.revalidateTarget();
+          assert.equal(g.ok, false);
+          assert.equal(g.code, "ATTACHED_MODAL_PRESENT");
+          assert.match(g.detail, /ScriptUI Dialog/);
+        } finally {
+          await s.close();
+        }
+      },
+    );
+    await withEnvVars(
+      { ...FAKE_EXE_ENV, AE_FIXTURE_GUI_STATE: cleanReport },
+      async () => {
+        const s = await openWithProbe(root, workdir, async () => STABLE_ROWS);
+        try {
+          const g = await s.revalidateTarget();
+          assert.equal(g.ok, true);
+        } finally {
+          await s.close();
+        }
+      },
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(workdir, { recursive: true, force: true });
