@@ -866,6 +866,24 @@ export async function createA8nBackend({ scenario, installDir, workdir, aeA8nRoo
       state.requestCompleted = true;
     },
 
+    /**
+     * Identity an external agent driver needs to reach THIS session
+     * through the public surface (`--session a8n-attached` pins the
+     * census match by installDir). installDir falls back to the
+     * caller-supplied pin before the owned session opens (S1 lazy
+     * open); auto-detected installs only resolve post-open, so cli
+     * agents on S1 without --install-dir refuse honestly.
+     */
+    sessionInfo() {
+      return {
+        backend: "a8n",
+        installDir: slice?.installDir ?? installDir ?? null,
+        sessionRoot: slice?.sessionRoot ?? null,
+        appPath: slice?.appPath ?? null,
+        aePid: slice?.info?.pid ?? null,
+      };
+    },
+
     async close() {
       state.closeCount += 1;
       try {

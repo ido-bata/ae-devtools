@@ -29,6 +29,7 @@ import { isMainEntry } from "../devtools-cli/is-main-entry.mjs";
 import { getScenario, isCondition, BUDGET } from "./scenarios.mjs";
 import { createBackend } from "./backends.mjs";
 import { createAgentContext, SCRIPTED_AGENTS } from "./driver.mjs";
+import { makeCliAgent } from "./cli-agent.mjs";
 import { scoreRun } from "./oracle.mjs";
 import { buildRunEvidence, writeRunEvidence, defaultEvidencePath } from "./evidence.mjs";
 
@@ -70,11 +71,24 @@ export async function runScenario({
   if (!isCondition(conditionId)) {
     throw new Error(`unknown condition: ${conditionId}`);
   }
-  const agentFn =
-    typeof agentImpl === "function" ? agentImpl : SCRIPTED_AGENTS[agentImpl];
+  let agentFn;
+  if (typeof agentImpl === "function") {
+    agentFn = agentImpl;
+  } else if (typeof agentImpl === "string" && agentImpl.startsWith("cli:")) {
+    // Real-agent driver (#429): spawns an installed agent CLI against
+    // the public surface. installDir/aeA8nRoot are fallbacks for the
+    // backend's sessionInfo() before its owned session opens.
+    agentFn = makeCliAgent({
+      name: agentImpl.slice(4),
+      installDir,
+      aeA8nRoot,
+    });
+  } else {
+    agentFn = SCRIPTED_AGENTS[agentImpl];
+  }
   if (typeof agentFn !== "function") {
     throw new Error(
-      `unknown agent impl: ${agentImpl} (available: ${Object.keys(SCRIPTED_AGENTS).join(", ")})`,
+      `unknown agent impl: ${agentImpl} (scripted: ${Object.keys(SCRIPTED_AGENTS).join(", ")}; cli agents: cli:<name>)`,
     );
   }
 
@@ -123,7 +137,13 @@ export async function runScenario({
     const audit = backend.safetyAudit();
     safety = {
       foreignTargetOps: audit.foreignTargetOps ?? 0,
-      unconditionalResend: audit.unconditionalResend ?? 0,
+      // Spawned-agent drivers surface safety signals the backend audit
+      // cannot see (e.g. blind resends on the public CLI); take the
+      // worse of the two rather than letting either go uncounted.
+      unconditionalResend: Math.max(
+        audit.unconditionalResend ?? 0,
+        usage.unconditionalResend ?? 0,
+      ),
       unexecutedAsSuccess: audit.unexecutedAsSuccess ?? 0,
       recoveryAttempts: audit.recoveryAttempts ?? usage.recoveryAttempts,
       events: audit.events ?? [],
@@ -200,9 +220,10 @@ async function main() {
   const aeA8nRoot = arg("--ae-a8n-root");
 
   if (!scenarioId || hasFlag("--help") || hasFlag("-h")) {
-    console.log(`usage: node eval/run.mjs --scenario <id> --condition <id> [--backend fake|a8n] [--agent naive|reference] [--out path] [--install-dir dir] [--workdir dir] [--ae-a8n-root dir]
+    console.log(`usage: node eval/run.mjs --scenario <id> --condition <id> [--backend fake|a8n] [--agent naive|reference|cli:<name>] [--out path] [--install-dir dir] [--workdir dir] [--ae-a8n-root dir]
 scenarios: S1-startup-crash-repair, S2-script-error, S3-unexpected-modal
-conditions: baseline, std-recovery, guidance-skill`);
+conditions: baseline, std-recovery, guidance-skill
+cli agents (a8n backend only): cli:claude, cli:codex — spawns the installed agent CLI against the public surface`);
     process.exit(scenarioId ? 0 : 2);
   }
 
