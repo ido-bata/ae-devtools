@@ -888,17 +888,35 @@ export async function createA8nBackend({ scenario, installDir, workdir, aeA8nRoo
       state.closeCount += 1;
       try {
         if (slice) {
+          // A blocking modal refuses graceful quit (S3 real-agent
+          // evidence: the owned AE survived close() and the NEXT run
+          // failed with "already running"). When the supervision
+          // census already shows blocking windows, terminate FIRST —
+          // post-close terminate proved unable to reach the host once
+          // the session transport is down. Otherwise keep the polite
+          // graceful path and terminate only as a fallback.
+          const teardown = async (phase) => {
+            // `force` is required: ae-a8n only escalates to SIGKILL under
+            // explicit force, and the modal-blocked host this path
+            // exists for cannot quit gracefully. Ownership is still
+            // census-proven via sessionRoot — never a foreign pid.
+            const term = await terminateOwned(slice, { force: true });
+            safetyRecord(state, "owned-teardown", {
+              phase,
+              ok: term.ok === true,
+              reason: term.reason ?? term.error ?? null,
+            });
+          };
+          if (blockingWindows().length > 0) await teardown("pre-close");
           try {
             await slice.close({ unsavedChanges: "refuse" });
           } catch {
             /* fall through to the owned terminate below */
           }
-          // A blocking modal refuses graceful quit (S3 real-agent
-          // evidence: the owned AE survived close() and the NEXT run
-          // failed with "already running"). Fall back to ae-a8n's
-          // census-proven owned-pid terminate — a no-op report when the
-          // process already exited, never a foreign target.
-          await terminateOwned(slice, { force: true });
+          // Post-close terminate is a no-op report when the process
+          // already exited, never a foreign target; when the pre-close
+          // terminate already ran this repeats harmlessly (dead pid).
+          await teardown("post-close");
         }
       } finally {
         await endOpenedHandle();
