@@ -759,6 +759,32 @@ export async function openAttachedSliceSession(options = {}) {
               `mutating dispatch refused`,
           );
         }
+        // Modal gate (Issue #454): a blocking window on the attached
+        // host means the UI is in a state mutations must not touch.
+        // guiState() is the on-demand census — no supervision file is
+        // required. NOTE: current ae-a8n returns status "unavailable"
+        // for attach sessions (recoveryTarget is owned-only by design,
+        // ae-a8n#598), so today this gate is inert; it engages
+        // automatically once ae-a8n exposes read-only GUI observation
+        // for attached sessions. Builds without guiState skip the same
+        // way — recorded, not silent.
+        if (typeof ae.guiState === "function") {
+          const gs = await ae.guiState();
+          const blocking =
+            gs?.status === "observed" && Array.isArray(gs.windows)
+              ? gs.windows.filter((w) => w.blocking === true)
+              : [];
+          if (blocking.length > 0) {
+            return refuseGuard(
+              "ATTACHED_MODAL_PRESENT",
+              `the attached After Effects shows ${blocking.length} blocking ` +
+                `window(s) (${blocking
+                  .map((w) => w.title ?? w.role ?? "?")
+                  .join(", ")}); mutating dispatch refused — resolve the ` +
+                `dialog on the host first`,
+            );
+          }
+        }
         return { ok: true };
       } catch (error) {
         return refuseGuard(
