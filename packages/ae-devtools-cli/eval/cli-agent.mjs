@@ -73,6 +73,21 @@ export const CLI_AGENT_PRESETS = Object.freeze({
       "--dangerously-bypass-approvals-and-sandbox",
     ],
   },
+  devin: {
+    command: "devin",
+    // `devin -p` is the non-interactive print mode; the prompt is
+    // passed after `--` (positional args before it are PATHs). The
+    // eval workspace is harness-controlled, so the dangerous
+    // permission mode matches the claude preset's posture.
+    args: [
+      "-p",
+      "--permission-mode",
+      "dangerous",
+      "--respect-workspace-trust",
+      "false",
+      "--",
+    ],
+  },
 });
 
 /** CLI subcommands that only observe — mapped to trace "observe". */
