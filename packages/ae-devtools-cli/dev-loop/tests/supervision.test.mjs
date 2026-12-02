@@ -276,3 +276,63 @@ test("awaitSupervisionClassification delegates per-poll reads through the sessio
   assert.equal(out.snapshot.phase, "blocked");
   assert.ok(calls >= 2, "delegated report must be re-polled");
 });
+
+// ------------------------------------------- attached GUI observation (#454)
+// ae.guiState() is the read-only census for the gap the durable
+// supervision contract cannot cover on attached sessions: annotation
+// only, never a dispatch gate.
+
+import { attachedGuiObservation } from "../supervision.mjs";
+
+function attachedWithAe(dir, ae) {
+  return { ...attachedSession(dir), slice: { ae, sessionRoot: dir } };
+}
+
+test("attachedGuiObservation: null for non-attached sessions and missing guiState", async () => {
+  assert.equal(await attachedGuiObservation({ kind: "a8n", policy: null }), null);
+  assert.equal(await attachedGuiObservation(null), null);
+  // Attached session whose ae-a8n build lacks guiState → honest null.
+  assert.equal(await attachedGuiObservation(attachedWithAe(tmp(), {})), null);
+  assert.equal(await attachedGuiObservation(attachedSession(tmp())), null);
+});
+
+test("attachedGuiObservation: compact snapshot with blocking windows", async () => {
+  const dir = tmp();
+  const s = attachedWithAe(dir, {
+    guiState: async () => ({
+      status: "observed",
+      observedAt: "2026-12-02T00:00:00.000Z",
+      windows: [
+        { title: "ScriptUI Dialog", role: "AXWindow", blocking: true },
+        { title: "Untitled Project", role: "AXWindow", blocking: false },
+        { title: "comp 1", role: "AXWindow", blocking: true },
+      ],
+    }),
+  });
+  const obs = await attachedGuiObservation(s);
+  assert.equal(obs.status, "observed");
+  assert.equal(obs.windowCount, 3);
+  assert.deepEqual(obs.blockingWindows, [
+    { title: "ScriptUI Dialog", role: "AXWindow" },
+    { title: "comp 1", role: "AXWindow" },
+  ]);
+});
+
+test("attachedGuiObservation: unavailable report and thrown errors stay honest", async () => {
+  const dir = tmp();
+  const unavailable = await attachedGuiObservation(
+    attachedWithAe(dir, {
+      guiState: async () => ({ status: "unavailable", reason: "no attested target" }),
+    }),
+  );
+  assert.equal(unavailable.status, "unavailable");
+  assert.equal(unavailable.reason, "no attested target");
+
+  const threw = await attachedGuiObservation(
+    attachedWithAe(dir, {
+      guiState: async () => { throw new Error("census exploded"); },
+    }),
+  );
+  assert.equal(threw.status, "unavailable");
+  assert.match(threw.reason, /census exploded/);
+});

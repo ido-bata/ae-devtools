@@ -115,7 +115,7 @@ import { closeSessionWithTimeout, parseCloseTimeoutMs } from "../dev-loop/sessio
 import { beginRun, markSession, endRun, listRuns, reapRun, recordRequestEvent, noteSessionProcess, processStartStamp, attachEvidence, RUNS_DIR, ATTESTATION_SOURCE } from "./session-guard.mjs";
 import { buildFailureDiagnostics, runDiagnose } from "./diagnostics.mjs";
 import { failureOutcome, normalizedOutcome, isUnknownOutcome } from "../dev-loop/outcomes.mjs";
-import { awaitSupervisionClassification, guardedSupervisionSnapshot, attachedTargetGuardVerdict } from "../dev-loop/supervision.mjs";
+import { awaitSupervisionClassification, guardedSupervisionSnapshot, attachedTargetGuardVerdict, attachedGuiObservation } from "../dev-loop/supervision.mjs";
 import { panelAct, validatePanelArgs, PANEL_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS } from "../dev-loop/gui-workspace.mjs";
 import { evidenceAct, validateEvidenceArgs, EVIDENCE_ACTIONS } from "../dev-loop/gui-evidence.mjs";
@@ -616,6 +616,15 @@ async function main() {
           }
         }
         if (supervisionSnap !== null) evidence.supervision = supervisionSnap;
+        // Attached-session GUI observation (Issue #454): the durable
+        // supervision contract cannot see the attached host's windows —
+        // this session's own sessionRoot has no monitor for a process it
+        // does not own. ae.guiState() is the read-only census; attach an
+        // honest snapshot so a blocking modal is visible in evidence
+        // instead of reads silently completing against a wedged UI.
+        // Annotation only — the dispatch is never refused for it.
+        const guiObs = await attachedGuiObservation(state.session);
+        if (guiObs !== null) evidence.guiObservation = guiObs;
         // Additive failure diagnostics (Issue #103): a unified
         // ae-devtools.diagnostics/v1 record plus sourcemap resolution.
         // Completed runs carry no block; failures always do — an

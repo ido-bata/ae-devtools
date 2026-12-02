@@ -235,3 +235,63 @@ export async function awaitSupervisionClassification(session, {
     snapshot: supervisionSnapshot(outcome.report),
   };
 }
+
+/**
+ * On-demand GUI observation for attached sessions (Issue #454).
+ *
+ * The durable supervision contract cannot see an attached host's
+ * windows: this session's own sessionRoot has no monitor for a
+ * process it does not own, so `guardedSupervisionSnapshot` can only
+ * ever report `unavailable` there. `ae.guiState()` is the read-only
+ * census ae-a8n exposes for exactly this gap (ae-a8n#598): it re-proves
+ * the census-selected target and lists the host's windows, including
+ * `blocking` flags for modal dialogs.
+ *
+ * This is an ANNOTATION, not a gate: reads are never refused because a
+ * modal exists — the attached lane exists to observe safely, and the
+ * honest answer is "here is what the host shows", not silence. The
+ * compact snapshot rides evidence so a wedged UI is visible instead of
+ * reads silently completing against it.
+ *
+ * @returns {Promise<object|null>} compact snapshot, or null when the
+ *   session exposes no guiState-capable ae handle (fake, older
+ *   ae-a8n, non-attached). Never throws — observation failure is
+ *   reported as status "unavailable" with the reason.
+ */
+export async function attachedGuiObservation(session, { timeoutMs = 10_000 } = {}) {
+  if (!isAttachedSession(session)) return null;
+  const ae = session?.slice?.ae ?? session?.ae ?? null;
+  if (ae === null || typeof ae !== "object" || typeof ae.guiState !== "function") {
+    return null;
+  }
+  let timer = null;
+  try {
+    const report = await Promise.race([
+      ae.guiState(),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`guiState observation timed out after ${timeoutMs}ms`)),
+          timeoutMs,
+        );
+      }),
+    ]);
+    const windows = Array.isArray(report?.windows) ? report.windows : [];
+    return {
+      status: report?.status ?? "unavailable",
+      ...(typeof report?.reason === "string" ? { reason: report.reason } : {}),
+      observedAt: report?.observedAt ?? new Date().toISOString(),
+      windowCount: windows.length,
+      blockingWindows: windows
+        .filter((w) => w?.blocking === true)
+        .map((w) => ({ title: w.title ?? null, role: w.role ?? null })),
+    };
+  } catch (error) {
+    return {
+      status: "unavailable",
+      reason: `guiState observation failed: ${String(error?.message ?? error)}`,
+      observedAt: new Date().toISOString(),
+    };
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
