@@ -12,6 +12,7 @@ import { normalizedOutcome } from "../dev-loop/outcomes.mjs";
 import { PANEL_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { WORKSPACE_ACTIONS } from "../dev-loop/gui-workspace.mjs";
 import { EVIDENCE_ACTIONS } from "../dev-loop/gui-evidence.mjs";
+import { INPUT_ACTIONS } from "../dev-loop/gui-input.mjs";
 import { diffPublishPlan } from "./diagnostics.mjs";
 
 const SEVERITY_MAP = {
@@ -356,6 +357,49 @@ export async function activate(context) {
       }
     }
     return controller.evidence({ action, requestId, refs, scope, options, id });
+  });
+  reg("ae-devtools.input", async () => {
+    const action = await vscode.window.showQuickPick(
+      [...INPUT_ACTIONS],
+      { title: "Input action", placeHolder: "ae-a8n OS-input surface (Issue #437)" },
+    );
+    if (!action) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "no input action selected" };
+    let locator;
+    let args;
+    if (action !== "capabilities") {
+      locator = await promptWorkspaceJson(
+        "Panel locator (JSON)",
+        'e.g. {"title":"Composition"} or {"role":"AXTextField"} — same vocabulary as ae-devtools.panel identify',
+      );
+      if (locator === null) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "invalid locator JSON" };
+      if (locator === undefined) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: `input '${action}' requires a locator` };
+      const argHints = {
+        press: '{"key":"return","modifiers":["cmd"],"times":1}',
+        keyDown: '{"key":"a","modifiers":["cmd"]}',
+        keyUp: '{"key":"a","modifiers":["cmd"]}',
+        typeSequential: '{"text":"日本語"}',
+        typeDirect: '{"text":"hello"}',
+        replace: '{"text":"new value","entry":"sequential"}',
+        deleteBackward: '{"count":1}',
+        deleteForward: '{"count":1}',
+        clipboardWrite: '{"text":"clip"}',
+        imeModeSelect: '{"mode":"<mode from imeModeQuery>"}',
+        click: '{"x":100,"y":200,"button":"left"}',
+        drag: '{"from":{"x":10,"y":10},"to":{"x":100,"y":100}}',
+        scroll: '{"deltaY":3}',
+        hover: '{"x":50,"y":50}',
+        compositionObserve: '{"surface":"fixture"}',
+      };
+      const hint = argHints[action];
+      if (hint !== undefined) {
+        args = await promptWorkspaceJson(
+          `Input args for ${action} (JSON)`,
+          `e.g. ${hint} — omit only when the action needs no arguments`,
+        );
+        if (args === null) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "invalid args JSON" };
+      }
+    }
+    return controller.input({ action, locator, args });
   });
   reg("ae-devtools.debug.setup", () => controller.debugSetup({
     projectDir: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd(),

@@ -1,0 +1,28 @@
+{
+  "schema": "ae-devtools.input/v1",
+  "action": "identify",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "dd7e1f8eb64f7a3ccbeedcd1962c82d770344f90",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-02T00:42:45.194Z",
+  "status": "error",
+  "error": {
+    "name": "InputError",
+    "code": "not-found",
+    "message": "no attributed window of pid 24641 matched the locator {\"titleMatch\":\"contains\",\"title\":\"プロジェクト\"} (0 window(s) observed) — note: this pid's AX tree is suspect (the AX window listing is empty while the WindowServer census lists 7 window(s) for pid 24641 — the app may not vend AX windows at all (After Effects, #406) or the listing is untrusted; only AXFocusedWindow is reachable); the AX window enumeration may be empty or untrusted (After Effects vends no AXWindows at all, #406) — ae.windowOps(locator, { focusedOnly: true }) can still observe the focused window through AXFocusedWindow"
+  },
+  "nextActions": [
+    "inspect the error and the session's supervision state (ae_supervision / CLI supervision) before retrying"
+  ],
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

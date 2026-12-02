@@ -563,3 +563,91 @@ test("evidence dispatches to a session evidence handle and surfaces RecordingErr
   assert.equal(start.evidence.error.code, "unauthorized");
   assert.match(start.evidence.nextActions[0], /§5\.7|authorization/);
 });
+
+// ---- input command (Issue #437 / ae-a8n#344) ----
+
+test("input requires an action; declined consent never opens a session", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const noAction = await c.input({});
+  assert.equal(noAction.status, "refused");
+  assert.equal(noAction.reason, "USAGE");
+
+  const declined = createController({
+    sessionFactory: spy.factory,
+    ui: recordingUi({ "Input identify on fake session?": false }),
+  });
+  const res = await declined.input({ action: "identify", locator: { title: "x" } });
+  assert.equal(res.status, "refused");
+  assert.equal(res.reason, "DECLINED_BY_USER");
+  assert.equal(res.dispatched, false);
+  assert.equal(spy.calls.length, 0, "declined input consent must not open a session");
+});
+
+test("input consent prompt names mutating actions as OS input posting", async () => {
+  const spy = factorySpy();
+  const ui = recordingUi();
+  const c = createController({ sessionFactory: spy.factory, ui });
+  await c.input({ action: "typeDirect", locator: { title: "x" }, args: { text: "hi" } });
+  assert.equal(ui.prompts.length, 1);
+  assert.match(ui.prompts[0].detail, /POSTS OS-level input/);
+  assert.match(ui.prompts[0].detail, /verbatim/);
+  assert.equal(ui.prompts[0].modal, true);
+});
+
+test("input observe actions get the read-class consent detail", async () => {
+  const spy = factorySpy();
+  const ui = recordingUi();
+  const c = createController({ sessionFactory: spy.factory, ui });
+  await c.input({ action: "imeModeQuery", locator: { title: "x" } });
+  assert.equal(ui.prompts.length, 1);
+  assert.match(ui.prompts[0].detail, /reads input\/IME\/clipboard state/);
+});
+
+test("input on fake session reports unavailable honestly through ae_input", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const res = await c.input({ action: "capabilities" });
+  assert.equal(res.command, "ae_input");
+  assert.equal(res.input.status, "unavailable");
+  assert.equal(res.input.dispatched, false);
+  assert.equal(res.session.kind, "fake");
+  assert.equal(res.session.evidenceLevel, "fake/mock only");
+  assert.ok(res.input.nextActions.length > 0);
+  assert.equal(spy.calls.length, 1);
+});
+
+test("input dispatches to a session input handle and returns audit records verbatim", async () => {
+  const inputHandle = {
+    available: true,
+    reason: null,
+    capabilities: () => ({ platform: "darwin", capabilities: { keyPosting: "supported" } }),
+    input: () => ({
+      identify: async () => ({ pid: 42, surface: { attribution: "owned" } }),
+      press: async () => ({
+        operationId: "op-1", operation: "press", verdict: "refused",
+        refusal: { code: "refused", reason: "inputMutationGate closed" },
+        cleanup: { released: true }, observedAt: "2026-12-02T00:00:00.000Z",
+      }),
+      keyDown: async () => { const e = new Error("foreign pid took focus"); e.code = "blocked-foreign-focus"; e.name = "InputError"; throw e; },
+    }),
+  };
+  const c = createController({
+    sessionFactory: async () => ({ ...openFakeSession(), kind: "a8n", evidenceLevel: "verified on real host (macOS)", input: inputHandle }),
+    ui: recordingUi(),
+  });
+  const caps = await c.input({ action: "capabilities" });
+  assert.equal(caps.input.status, "ok");
+  assert.equal(caps.input.result.platform, "darwin");
+  const id = await c.input({ action: "identify", locator: { title: "Composition" } });
+  assert.equal(id.input.status, "ok");
+  assert.equal(id.input.result.surface.attribution, "owned");
+  const press = await c.input({ action: "press", locator: { title: "x" }, args: { key: "return" } });
+  assert.equal(press.input.status, "ok");
+  assert.equal(press.input.result.verdict, "refused");
+  assert.equal(press.input.result.refusal.code, "refused");
+  const kd = await c.input({ action: "keyDown", locator: { title: "x" }, args: { key: "a" } });
+  assert.equal(kd.input.status, "error");
+  assert.equal(kd.input.error.code, "blocked-foreign-focus");
+  assert.match(kd.input.nextActions[0], /focus/);
+});

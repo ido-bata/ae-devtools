@@ -158,8 +158,10 @@ export function validatePanelArgs(action, { locator, size } = {}) {
   return { locator: requireLocator(locator), size: action === "resize" ? requireSize(size) : undefined };
 }
 
-/** Validate the caller-supplied locator into a clean PanelLocator. */
-function requireLocator(raw) {
+/** Validate the caller-supplied locator into a clean PanelLocator.
+ * Exported for sibling input/workspace surfaces that address the same
+ * panel vocabulary (Issue #437). */
+export function requireLocator(raw) {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     throw usageError("locator must be an object (PanelLocator: title/titleMatch/role/subrole/windowNumber)");
   }

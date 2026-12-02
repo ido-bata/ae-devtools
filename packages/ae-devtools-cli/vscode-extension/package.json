@@ -23,7 +23,8 @@
     "onCommand:ae-devtools.sessionStatus",
     "onCommand:ae-devtools.supervision",
     "onCommand:ae-devtools.debug.setup",
-    "onCommand:ae-devtools.debug.attach"
+    "onCommand:ae-devtools.debug.attach",
+    "onCommand:ae-devtools.input"
   ],
   "contributes": {
     "commands": [
@@ -81,6 +82,11 @@
         "command": "ae-devtools.debug.attach",
         "title": "AE DevTools: Debug Attach Preflight",
         "category": "AE DevTools"
+      },
+      {
+        "command": "ae-devtools.input",
+        "title": "AE DevTools: Input (OS input surface)",
+        "category": "AE DevTools"
       }
     ],
     "configuration": {
@@ -88,7 +94,11 @@
       "properties": {
         "ae-devtools.session": {
           "type": "string",
-          "enum": ["fake", "a8n", "a8n-attached"],
+          "enum": [
+            "fake",
+            "a8n",
+            "a8n-attached"
+          ],
           "default": "fake",
           "description": "Session backend for dev-loop commands. 'fake' is codec-faithful mock evidence only; 'a8n' opens an owned AE session via ae-a8n (requires ae-devtools.aeA8nRoot); 'a8n-attached' attaches read-only to an already-running AE and never quits it (Issue #366)."
         },
@@ -109,7 +119,9 @@
         },
         "ae-devtools.attachedMutatingOps": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "description": "a8n-attached session only (Issue #366): the exact mutating operation ids this session may dispatch on the user's running AE (e.g. [\"project.new\",\"project.save\"]). Empty = read-only. Ops that discard unsaved work (project.close) are never grantable; each dispatch still requires consent and the destructive/render confirm gates."
         },
