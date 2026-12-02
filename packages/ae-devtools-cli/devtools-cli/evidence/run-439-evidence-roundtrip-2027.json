@@ -1,0 +1,53 @@
+{
+  "session": {
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "start": {
+    "status": "ok",
+    "id": "seg-001",
+    "actualScope": {
+      "kind": "display"
+    }
+  },
+  "active": {
+    "status": "ok",
+    "result": [
+      "seg-001"
+    ]
+  },
+  "documentAfterStart": {
+    "status": "ok",
+    "segmentCount": 1
+  },
+  "stop": {
+    "status": "ok",
+    "playable": false,
+    "coverage": null
+  },
+  "document": {
+    "status": "ok",
+    "segments": 1,
+    "artifacts": 1
+  },
+  "setRefs": {
+    "status": "ok"
+  },
+  "refs": {
+    "status": "ok",
+    "result": {
+      "testId": "439-roundtrip",
+      "run": "realhost"
+    }
+  },
+  "artifacts": {
+    "status": "ok",
+    "count": 1
+  },
+  "discover": {
+    "status": "ok",
+    "result": {
+      "added": []
+    }
+  }
+}

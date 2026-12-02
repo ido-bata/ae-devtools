@@ -40,6 +40,7 @@ import {
 import { sessionDirFor, aeA8nModuleFor } from "../a8n-transport/supervision.mjs";
 import { panelAct, validatePanelArgs, PANEL_ACTIONS, PANEL_SCHEMA } from "../dev-loop/gui-panel.mjs";
 import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS, WORKSPACE_SCHEMA } from "../dev-loop/gui-workspace.mjs";
+import { evidenceAct, validateEvidenceArgs, EVIDENCE_ACTIONS, EVIDENCE_SCHEMA } from "../dev-loop/gui-evidence.mjs";
 
 export const MCP_SCHEMA = "ae-devtools.mcp/v1";
 
@@ -151,6 +152,31 @@ export const TOOLS = [
         name: { ...STRING, description: "switchTo only: workspace name from listWorkspaces" },
         request: { ...OBJECT, description: "arrange only: arrange request object per ae-a8n contract" },
         expected: { ...OBJECT, description: "verifyRestore only: expected state object (a prior observe() result)" },
+        consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
+      },
+      required: ["action", "consent"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ae_evidence",
+    description:
+      "Operate the ae-a8n GUI-evidence surface (ae.evidence / ae.record) — capabilities, document, refs, setRefs(refs), artifacts, join(requestId), discover, recordStart(scope,options), recordStop(id), recordActive. NOT a registry op: never crosses runOperation/ExtendScript; ae-a8n's §5.7 recording-authorization gate applies host-side — recordStart forwards options.authorization VERBATIM (devtools never mints or widens consent). Requires consent:\"grant\" for every action — even read-only actions lazily open the session (which can launch AE). Returns ae-devtools.evidence/v1 with status ok/unavailable/unsupported/refused/error and nextActions — RecordingError codes (incl. unauthorized) and A8N-UNK-001 pass through verbatim; UNKNOWN outcomes are never retried.",
+    inputSchema: {
+      ...OBJECT,
+      properties: {
+        action: { ...STRING, description: "capabilities | document | refs | setRefs | artifacts | join | discover | recordStart | recordStop | recordActive", enum: [...EVIDENCE_ACTIONS] },
+        requestId: { ...STRING, description: "join only: the evidence envelope requestId (operations[] row / artifact operationIds)" },
+        refs: { ...OBJECT, description: "setRefs only: {testId?, runId?, suite?} — caller-supplied consumer identities, echoed verbatim" },
+        scope: {
+          ...OBJECT,
+          description: "recordStart only: CaptureScope — {kind:'display'} | {kind:'session',sessionKind} | {kind:'window',window:<PanelTarget from ae_panel identify>} | {kind:'region',frame:{x,y,width,height},parent?}",
+        },
+        options: {
+          ...OBJECT,
+          description: "recordStart only: RecordStartOptions — {maxDurationMs?, fps?, exclude?, authorization?}; authorization is the §5.7 grant {scopes:[...], sessionKinds:[...], grantedBy} passed through verbatim",
+        },
+        id: { ...STRING, description: "recordStop only: segment id from recordStart/recordActive" },
         consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
       },
       required: ["action", "consent"],
@@ -544,6 +570,35 @@ export async function callTool(name, args = {}, ctx = {}) {
         schema: MCP_SCHEMA,
         session: sessionBlock(session),
         workspace: { schema: WORKSPACE_SCHEMA, ...payload },
+      }, payload.status !== "ok");
+    }
+    case "ae_evidence": {
+      if (args.consent !== "grant") {
+        return toolResult(consentRefusal(`ae_evidence('${args.action ?? "?"}')`, args.consent), true);
+      }
+      // Validate action input BEFORE getSession — malformed args must
+      // never open/launch a session just to discover a usage error.
+      let validated;
+      try {
+        validated = validateEvidenceArgs(typeof args.action === "string" ? args.action : "", {
+          requestId: args.requestId,
+          refs: args.refs,
+          scope: args.scope,
+          options: args.options,
+          id: args.id,
+        });
+      } catch (error) {
+        return toolResult({ schema: MCP_SCHEMA, error: String(error?.message ?? error) }, true);
+      }
+      const session = await ctx.getSession();
+      const payload = await evidenceAct(session, {
+        action: args.action,
+        ...validated,
+      });
+      return toolResult({
+        schema: MCP_SCHEMA,
+        session: sessionBlock(session),
+        evidence: { schema: EVIDENCE_SCHEMA, ...payload },
       }, payload.status !== "ok");
     }
     default:

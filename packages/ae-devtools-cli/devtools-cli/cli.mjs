@@ -118,6 +118,7 @@ import { failureOutcome, normalizedOutcome, isUnknownOutcome } from "../dev-loop
 import { awaitSupervisionClassification, guardedSupervisionSnapshot, attachedTargetGuardVerdict } from "../dev-loop/supervision.mjs";
 import { panelAct, validatePanelArgs, PANEL_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS } from "../dev-loop/gui-workspace.mjs";
+import { evidenceAct, validateEvidenceArgs, EVIDENCE_ACTIONS } from "../dev-loop/gui-evidence.mjs";
 import {
   supervisionReportFor,
   supervisionSnapshot,
@@ -963,8 +964,137 @@ async function main() {
       emit(payload ?? { schema: "ae-devtools.cli.error/v1", code: "NO_RESULT" });
       return code;
     }
+    case "evidence": {
+      // ae-a8n GUI-evidence surface (Issue #439 / ae-a8n#346): NOT a
+      // registry dispatch — evidenceAct reaches ae.evidence / ae.record
+      // directly on the session's ae-a8n host. Consent is required for
+      // EVERY action; recordStart forwards the §5.7 authorization grant
+      // verbatim — this surface never mints or widens consent.
+      const action = rest[0];
+      if (!action || !EVIDENCE_ACTIONS.includes(action)) {
+        emit({ error: `usage: evidence <${EVIDENCE_ACTIONS.join("|")}> [--request-id <id>] [--refs '<json>'] [--scope '<json>'] [--options '<json>'] [--id <segment>] --consent grant [session/cleanup flags]` });
+        return 2;
+      }
+      if (flags.consent !== "grant") {
+        emit({
+          schema: "ae-devtools.evidence/v1",
+          status: "refused",
+          stage: "consent",
+          reason: "CONSENT_NOT_GRANTED",
+          detail: `evidence '${action}' requires --consent grant; got ${JSON.stringify(flags.consent ?? null)}. Default is deny — this refusal happened before any session was opened.`,
+          dispatched: false,
+        });
+        return 2;
+      }
+      const parseJsonFlag = (name) => {
+        if (typeof flags[name] !== "string") return { ok: true, value: undefined };
+        try { return { ok: true, value: JSON.parse(flags[name]) }; }
+        catch { return { ok: false }; }
+      };
+      for (const name of ["refs", "scope", "options"]) {
+        if (!parseJsonFlag(name).ok) {
+          emit({ schema: "ae-devtools.cli.error/v1", code: "USAGE", message: `--${name} is not valid JSON` });
+          return 2;
+        }
+      }
+      const refsArg = parseJsonFlag("refs");
+      const scopeArg = parseJsonFlag("scope");
+      const optionsArg = parseJsonFlag("options");
+      // Pre-validate action input BEFORE the run marker / session open —
+      // malformed args must never launch AE just to discover a usage
+      // error (same discipline as --project-file / panel locator).
+      let validated;
+      try {
+        validated = validateEvidenceArgs(action, {
+          requestId: typeof flags["request-id"] === "string" ? flags["request-id"] : undefined,
+          refs: refsArg.value,
+          scope: scopeArg.value,
+          options: optionsArg.value,
+          id: typeof flags.id === "string" ? flags.id : undefined,
+        });
+      } catch (e) {
+        emit({ schema: "ae-devtools.cli.error/v1", code: e.code ?? "USAGE", message: String(e?.message ?? e) });
+        return 2;
+      }
+      const sessionKind = flags.session ?? "fake";
+      if (sessionKind !== "fake" && sessionKind !== "a8n" && sessionKind !== "a8n-attached") {
+        emit({ schema: "ae-devtools.cli.error/v1", code: "USAGE", message: `unknown --session '${flags.session}' (fake|a8n|a8n-attached)` });
+        return 2;
+      }
+      const guard = await beginRun({
+        dir: RUNS_DIR, sessionKind, argv: [cmd, ...rest], surface: "cli",
+      });
+      state.guard = { dir: RUNS_DIR, runId: guard.runId };
+      let code = 2;
+      let payload;
+      try {
+        state.session = await openSession(flags, allowMutationOps);
+        markSession(RUNS_DIR, guard.runId, state.session);
+        noteSessionProcess(RUNS_DIR, guard.runId, state.session.processEvidence ?? {});
+        let ev;
+        let usageFailed = false;
+        try {
+          ev = await evidenceAct(state.session, { action, ...validated });
+        } catch (e) {
+          usageFailed = true;
+          ev = {
+            schema: "ae-devtools.evidence/v1",
+            status: "error",
+            error: { name: "UsageError", code: "USAGE", message: String(e?.message ?? e) },
+            nextActions: [],
+            dispatched: false,
+          };
+        }
+        payload = {
+          ...ev,
+          session: {
+            ...(state.session.meta ?? {}),
+            kind: state.session.kind,
+            evidenceLevel: state.session.evidenceLevel,
+            ownership: state.session.ownership?.kind ?? state.session.meta?.ownership ?? null,
+          },
+          at: new Date().toISOString(),
+        };
+        code = usageFailed ? 2 : ev.status === "ok" ? 0 : 1;
+      } catch (e) {
+        payload = {
+          schema: "ae-devtools.cli.error/v1",
+          runId: guard.runId,
+          code: e.code ?? "CLI_ERROR",
+          message: String(e?.message ?? e),
+        };
+        code = 2;
+        if (!state.session && state.guard) {
+          endRun(RUNS_DIR, guard.runId, "open-failed");
+          state.guard = null;
+        }
+      }
+      const cleanupResult = await cleanup();
+      if (payload && typeof payload === "object") {
+        payload.cleanup = {
+          attempted: cleanupResult.attempted,
+          ok: cleanupResult.ok,
+          error: cleanupResult.error,
+          quit: cleanupResult.result?.quit ?? null,
+        };
+      }
+      if (typeof flags.out === "string" && payload) {
+        try {
+          writeFileSync(flags.out, JSON.stringify(payload, null, 2));
+          try { attachEvidence(RUNS_DIR, guard.runId, { file: resolve(flags.out) }); } catch { /* marker link is best-effort */ }
+        } catch (e) {
+          process.stderr.write(`warning: could not write --out ${flags.out}: ${e.message}\n`);
+        }
+      }
+      if (cleanupResult.ok === false) {
+        process.stderr.write(`warning: session cleanup failed: ${cleanupResult.error}\n`);
+        code = cleanupResult.attempted ? 3 : code;
+      }
+      emit(payload ?? { schema: "ae-devtools.cli.error/v1", code: "NO_RESULT" });
+      return code;
+    }
     default:
-      process.stderr.write("usage: cli.mjs <doctor|discover|inspect|execute|verify|runs|reap|diagnose|supervision|panel|workspace> ...\n");
+      process.stderr.write("usage: cli.mjs <doctor|discover|inspect|execute|verify|runs|reap|diagnose|supervision|panel|workspace|evidence> ...\n");
       return 2;
   }
 }

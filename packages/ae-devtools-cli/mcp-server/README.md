@@ -52,6 +52,16 @@ reports `unsupported` until the drag vehicle lands), and the tool
 returns `ae-devtools.workspace/v1` with the same honest status +
 `nextActions` contract. `consent:"grant"` is required for every action.
 
+`ae_evidence` (Issue #439 / ae-a8n#346) exposes the ae-a8n GUI-evidence
+surface — `capabilities`/`document`/`refs`/`setRefs`/`artifacts`/`join`/
+`discover`/`recordStart`/`recordStop`/`recordActive` — directly on the
+session host, never through the JSX registry. It is not a registry op:
+the §5.7 recording-authorization gate applies host-side and
+`options.authorization` passes through VERBATIM — this surface never
+mints consent. The tool returns `ae-devtools.evidence/v1` with the same
+honest status + `nextActions` contract. `consent:"grant"` is required
+for every action.
+
 `ae_supervision` (Issue #409, delegation per #433 / ADR-0018) reads the
 durable `ae-a8n.supervision/v1` report — phase, observation health,
 needs-human detail — for an explicit `sessionRoot` or the already-open

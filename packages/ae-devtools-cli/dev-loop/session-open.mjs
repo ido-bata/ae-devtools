@@ -25,6 +25,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { openFakeSession } from "../devtools-cli/fake-session.mjs";
 import { createGuiPanel } from "./gui-panel.mjs";
 import { createGuiWorkspace } from "./gui-workspace.mjs";
+import { createGuiEvidence } from "./gui-evidence.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXP = join(HERE, "..");
@@ -116,6 +117,11 @@ export async function openSession(kind = "fake", options = {}) {
       // listWorkspaces / switchTo / arrange / verifyRestore directly on
       // the AE host object — never through the JSX registry.
       workspace: createGuiWorkspace(s.ae),
+      // ae-a8n GUI-evidence surface (Issue #439 / ae-a8n#346): evidence
+      // index reads, consumerRefs, same-run join, render discovery and
+      // the record lifecycle — never through the JSX registry. The
+      // §5.7 authorization grant passes through verbatim.
+      evidence: createGuiEvidence(s.ae),
       // Host-side project guard (Issue #385): the session-attested
       // app.project.file.fsName forwarded into runOperation, which
       // injects it into the consent-bound source. Required on the
@@ -167,6 +173,8 @@ export async function openSession(kind = "fake", options = {}) {
       panel: createGuiPanel(s.ae),
       // ae-a8n workspace surface — see a8n-attached above (Issue #438).
       workspace: createGuiWorkspace(s.ae),
+      // ae-a8n GUI-evidence surface — see a8n-attached above (Issue #439).
+      evidence: createGuiEvidence(s.ae),
       hostProjectGuard: null,
       hostProjectGuardRequired: false,
     };

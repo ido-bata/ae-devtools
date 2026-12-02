@@ -485,3 +485,81 @@ test("workspace dispatches to a session workspace handle and surfaces WorkspaceE
   assert.equal(vr.workspace.error.code, "A8N-UNK-001");
   assert.match(vr.workspace.nextActions[0], /UNKNOWN outcome holding/);
 });
+
+// ---- evidence command (Issue #439 / ae-a8n#346) ----
+
+test("evidence requires an action; declined consent never opens a session", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const noAction = await c.evidence({});
+  assert.equal(noAction.status, "refused");
+  assert.equal(noAction.reason, "USAGE");
+
+  const declined = createController({
+    sessionFactory: spy.factory,
+    ui: recordingUi({ "Evidence document on fake session?": false }),
+  });
+  const res = await declined.evidence({ action: "document" });
+  assert.equal(res.status, "refused");
+  assert.equal(res.reason, "DECLINED_BY_USER");
+  assert.equal(res.dispatched, false);
+  assert.equal(spy.calls.length, 0, "declined evidence consent must not open a session");
+});
+
+test("evidence consent prompt names mutating actions as state changes", async () => {
+  const spy = factorySpy();
+  const ui = recordingUi();
+  const c = createController({ sessionFactory: spy.factory, ui });
+  await c.evidence({ action: "recordStart", scope: { kind: "session" } });
+  assert.equal(ui.prompts.length, 1);
+  assert.match(ui.prompts[0].detail, /CHANGES evidence\/recording state/);
+  assert.match(ui.prompts[0].detail, /verbatim/);
+  assert.equal(ui.prompts[0].modal, true);
+});
+
+test("evidence on fake session reports unavailable honestly through ae_evidence", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const res = await c.evidence({ action: "document" });
+  assert.equal(res.command, "ae_evidence");
+  assert.equal(res.evidence.status, "unavailable");
+  assert.equal(res.evidence.dispatched, false);
+  assert.equal(res.session.kind, "fake");
+  assert.equal(res.session.evidenceLevel, "fake/mock only");
+  assert.ok(res.evidence.nextActions.length > 0);
+  assert.equal(spy.calls.length, 1);
+});
+
+test("evidence dispatches to a session evidence handle and surfaces RecordingError verbatim", async () => {
+  const evidenceHandle = {
+    available: true,
+    reason: null,
+    evidence: () => ({
+      document: () => ({ schema: "ae-a8n.gui-evidence/v1", segments: [{ id: "seg-1" }] }),
+      consumerRefs: () => null,
+      setConsumerRefs: () => ({}),
+      consumerArtifacts: () => [],
+      joinOperation: (requestId) => ({ requestId, sameRun: { verified: true, checks: [] } }),
+      discoverRenderOutputs: async () => ({ added: [] }),
+    }),
+    record: () => ({
+      start: async () => { const e = new Error("no grant"); e.code = "unauthorized"; throw e; },
+      stop: async () => ({ segment: { playable: true } }),
+      active: () => [],
+    }),
+  };
+  const c = createController({
+    sessionFactory: async () => ({ ...openFakeSession(), kind: "a8n", evidenceLevel: "verified on real host (macOS)", evidence: evidenceHandle }),
+    ui: recordingUi(),
+  });
+  const doc = await c.evidence({ action: "document" });
+  assert.equal(doc.evidence.status, "ok");
+  assert.equal(doc.evidence.result.segments[0].id, "seg-1");
+  const join = await c.evidence({ action: "join", requestId: "req-9" });
+  assert.equal(join.evidence.status, "ok");
+  assert.equal(join.evidence.result.sameRun.verified, true);
+  const start = await c.evidence({ action: "recordStart", scope: { kind: "display" }, options: { authorization: { scopes: ["display"], sessionKinds: ["console"], grantedBy: "t" } } });
+  assert.equal(start.evidence.status, "error");
+  assert.equal(start.evidence.error.code, "unauthorized");
+  assert.match(start.evidence.nextActions[0], /§5\.7|authorization/);
+});

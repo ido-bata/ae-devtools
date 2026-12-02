@@ -11,6 +11,7 @@ import { createController } from "./controller.mjs";
 import { normalizedOutcome } from "../dev-loop/outcomes.mjs";
 import { PANEL_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { WORKSPACE_ACTIONS } from "../dev-loop/gui-workspace.mjs";
+import { EVIDENCE_ACTIONS } from "../dev-loop/gui-evidence.mjs";
 import { diffPublishPlan } from "./diagnostics.mjs";
 
 const SEVERITY_MAP = {
@@ -295,6 +296,66 @@ export async function activate(context) {
       if (expected === undefined) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: `workspace '${action}' requires expected state` };
     }
     return controller.workspace({ action, name, request, expected });
+  });
+  reg("ae-devtools.evidence", async () => {
+    const action = await vscode.window.showQuickPick(
+      [...EVIDENCE_ACTIONS],
+      { title: "Evidence action", placeHolder: "ae-a8n GUI-evidence surface (Issue #439)" },
+    );
+    if (!action) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "no evidence action selected" };
+    let requestId;
+    let refs;
+    let scope;
+    let options;
+    let id;
+    if (action === "join") {
+      requestId = await vscode.window.showInputBox({
+        title: "Join requestId",
+        prompt: "Evidence envelope requestId — from ae_evidence document operations[] / artifact operationIds",
+        ignoreFocusOut: true,
+      });
+      if (requestId === undefined || requestId.trim() === "") {
+        return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: `evidence '${action}' requires a requestId` };
+      }
+    } else if (action === "setRefs") {
+      refs = await promptWorkspaceJson(
+        "Consumer refs (JSON)",
+        'e.g. {"testId":"t-1","runId":"r-1","suite":"s"} — caller-supplied identities echoed verbatim',
+      );
+      if (refs === null) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "invalid refs JSON" };
+      if (refs === undefined) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: `evidence '${action}' requires refs` };
+    } else if (action === "recordStart") {
+      scope = await promptWorkspaceJson(
+        "Capture scope (JSON)",
+        'e.g. {"kind":"display"} or {"kind":"window","window":<PanelTarget from ae-devtools.panel identify>} — see ae_evidence capabilities',
+      );
+      if (scope === null) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "invalid scope JSON" };
+      if (scope === undefined) return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: `evidence '${action}' requires a scope` };
+      const rawOptions = await vscode.window.showInputBox({
+        title: "Record options (JSON, optional)",
+        prompt: 'e.g. {"fps":15,"maxDurationMs":60000,"authorization":{"scopes":["display"],"sessionKinds":["console"],"grantedBy":"user"}} — §5.7 grant passes through verbatim; omit for window/region on owned targets',
+        ignoreFocusOut: true,
+      });
+      if (rawOptions !== undefined && rawOptions.trim() !== "") {
+        try {
+          options = JSON.parse(rawOptions);
+          if (options === null || typeof options !== "object" || Array.isArray(options)) throw new Error("not an object");
+        } catch {
+          await vscode.window.showErrorMessage("Options must be a JSON object; dispatch cancelled.");
+          return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: "invalid options JSON" };
+        }
+      }
+    } else if (action === "recordStop") {
+      id = await vscode.window.showInputBox({
+        title: "Segment id (recordStop)",
+        prompt: "Segment id from ae_evidence recordStart / recordActive",
+        ignoreFocusOut: true,
+      });
+      if (id === undefined || id.trim() === "") {
+        return { schema: "ae-devtools.vscode-extension/v1", status: "cancelled", detail: `evidence '${action}' requires a segment id` };
+      }
+    }
+    return controller.evidence({ action, requestId, refs, scope, options, id });
   });
   reg("ae-devtools.debug.setup", () => controller.debugSetup({
     projectDir: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd(),

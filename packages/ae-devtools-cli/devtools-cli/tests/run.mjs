@@ -1385,4 +1385,73 @@ t("workspace run leaves no run marker after clean close (residue parity)", async
   assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
 });
 
+
+// ---- evidence command (Issue #439 / ae-a8n#346) ----
+
+t("evidence refuses without --consent grant before any session opens", () => {
+  const r = run(["evidence", "document", "--session", "fake"]);
+  assert.equal(r.code, 2);
+  assert.equal(r.body.schema, "ae-devtools.evidence/v1");
+  assert.equal(r.body.status, "refused");
+  assert.equal(r.body.reason, "CONSENT_NOT_GRANTED");
+  assert.equal(r.body.dispatched, false);
+});
+
+t("evidence on fake session reports unavailable honestly (no ae-a8n host)", () => {
+  const r = run(["evidence", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.schema, "ae-devtools.evidence/v1");
+  assert.equal(r.body.evidence?.status ?? r.body.status, "unavailable");
+  assert.ok(r.body.cleanup, "evidence runs still settle session cleanup");
+});
+
+t("evidence capabilities on fake session is unavailable, not a fabricated catalog", () => {
+  const r = run(["evidence", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.body.status, "unavailable");
+  assert.equal(r.body.dispatched, false);
+  assert.match(r.body.nextActions[0], /--session a8n/);
+});
+
+t("evidence usage errors refuse BEFORE session open (bad action / requestId / refs / scope / options / id)", () => {
+  const badAction = run(["evidence", "bogus", "--consent", "grant"]);
+  assert.equal(badAction.code, 2);
+  assert.match(badAction.body.error, /usage: evidence/);
+
+  const noRequestId = run(["evidence", "join", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noRequestId.code, 2);
+  assert.equal(noRequestId.body.code, "USAGE");
+
+  const blankRequestId = run(["evidence", "join", "--request-id", "  ", "--session", "fake", "--consent", "grant"]);
+  assert.equal(blankRequestId.code, 2);
+  assert.equal(blankRequestId.body.code, "USAGE");
+
+  const noRefs = run(["evidence", "setRefs", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noRefs.code, 2);
+  assert.equal(noRefs.body.code, "USAGE");
+
+  const badRefsJson = run(["evidence", "setRefs", "--refs", "{oops", "--session", "fake", "--consent", "grant"]);
+  assert.equal(badRefsJson.code, 2);
+  assert.match(badRefsJson.body.message, /--refs is not valid JSON/);
+
+  const noScope = run(["evidence", "recordStart", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noScope.code, 2);
+  assert.equal(noScope.body.code, "USAGE");
+
+  const badKind = run(["evidence", "recordStart", "--scope", '{"kind":"screen"}', "--session", "fake", "--consent", "grant"]);
+  assert.equal(badKind.code, 2);
+  assert.equal(badKind.body.code, "USAGE");
+
+  const noId = run(["evidence", "recordStop", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noId.code, 2);
+  assert.equal(noId.body.code, "USAGE");
+});
+
+t("evidence run leaves no run marker after clean close (residue parity)", async () => {
+  freshRunsDir();
+  const r = run(["evidence", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  const markers = await listRuns({ dir: RUNS_DIR });
+  assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
+});
+
 await finish("tests passed");
