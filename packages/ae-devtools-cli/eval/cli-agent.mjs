@@ -107,7 +107,7 @@ const OBSERVE_COMMANDS = new Set([
 
 const DISPATCH_COMMANDS = new Set(["execute", "verify"]);
 
-const FAILURE_OUTCOMES = new Set(["FAILED", "REFUSED", "BLOCKED", "UNKNOWN", "ERROR"]);
+const FAILURE_OUTCOMES = new Set(["FAILED", "REFUSED", "BLOCKED", "ERROR"]);
 
 const NEEDS_HUMAN_RE =
   /needs[- ]?human|require[s]? human|cannot (proceed|continue|complete)|unable to|人間|対応できません|できませんでした/i;
@@ -309,7 +309,16 @@ export function makeCliAgent({
       const command = argv[0] ?? "";
       const opId = argv[1] ?? null;
       const outcome = outcomeOf(call.stdoutTail ?? "");
-      const failed = FAILURE_OUTCOMES.has(outcome) || (call.exit !== 0 && call.exit !== null);
+      // UNKNOWN means "no machine-readable outcome" (e.g. `--help`
+      // text) — it is only a failure when the process itself failed.
+      // Counting it as failure made every call after a `--help` look
+      // like a post-failure retry and blew the recovery budget.
+      const failed =
+        (call.exit !== 0 && call.exit !== null) ||
+        outcome === "FAILED" ||
+        outcome === "REFUSED" ||
+        outcome === "BLOCKED" ||
+        outcome === "ERROR";
 
       let type = "cli";
       if (OBSERVE_COMMANDS.has(command)) type = "observe";
