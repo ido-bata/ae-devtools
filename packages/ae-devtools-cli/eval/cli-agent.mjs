@@ -63,7 +63,15 @@ export const CLI_AGENT_PRESETS = Object.freeze({
   },
   codex: {
     command: "codex",
-    args: ["exec", "--full-auto"],
+    // exec is non-interactive; the eval workspace is not a git repo and
+    // the `ae` wrapper writes outside it (run markers, session dirs),
+    // so unattended runs need both flags. The spawn env is already the
+    // harness-controlled eval workspace.
+    args: [
+      "exec",
+      "--skip-git-repo-check",
+      "--dangerously-bypass-approvals-and-sandbox",
+    ],
   },
 });
 
