@@ -164,10 +164,11 @@ export function createServer(opts = {}) {
   // Issue #433: dir-addressed supervision reads (ae_supervision
   // sessionRoot / wait paths that never opened a session) delegate the
   // durable-state decode to the resolved ae-a8n build's supervisionReport
-  // when it exports one — same resolution as sessions (--ae-a8n-root
-  // overrides the npm pin). Lazy + memoized; a resolution failure
-  // degrades to the local file-contract port, never to a fabricated
-  // report, and never opens a session.
+  // — same resolution as sessions (--ae-a8n-root overrides the npm pin).
+  // Lazy + memoized; a resolution failure or a pre-contract build
+  // degrades to an honest `unavailable` report (the local decoder was
+  // removed in the ADR-0018 removal release, Issue #434), and never
+  // opens a session.
   let supervisionModulePromise = null;
   const resolveSupervisionModule = () => {
     if (!supervisionModulePromise) {

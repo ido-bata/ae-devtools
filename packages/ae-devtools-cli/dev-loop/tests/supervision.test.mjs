@@ -17,6 +17,11 @@ import {
   guardedSupervisionSnapshot,
 } from "../supervision.mjs";
 import { supervisionStatePath } from "../../a8n-transport/supervision.mjs";
+import { supervisionReport as upstreamSupervisionReport } from "@ido-bata/ae-a8n";
+
+// Sessions under test resolve the real pinned ae-a8n module — the same
+// shape openSliceSession attaches as slice.aeA8nModule (Issue #433).
+const A8N_MOD = { supervisionReport: upstreamSupervisionReport };
 import { recordFromExecuteResult } from "../failure-record.mjs";
 
 function tmp() {
@@ -54,21 +59,21 @@ test("supervisionSnapshotForSession: null for sessions without an ae-a8n root", 
 test("supervisionSnapshotForSession reads sessionRoot and slice.sessionRoot", () => {
   const dir = tmp();
   writeDoc(dir);
-  const snap = supervisionSnapshotForSession({ kind: "a8n", sessionRoot: dir });
+  const snap = supervisionSnapshotForSession({ kind: "a8n", sessionRoot: dir, aeA8nModule: A8N_MOD });
   assert.equal(snap.status, "observed");
   assert.equal(snap.phase, "running");
   assert.equal(snap.health, "ok");
-  const snap2 = supervisionSnapshotForSession({ kind: "a8n-attached", slice: { sessionRoot: dir } });
+  const snap2 = supervisionSnapshotForSession({ kind: "a8n-attached", slice: { sessionRoot: dir, aeA8nModule: A8N_MOD } });
   assert.equal(snap2.phase, "running");
 });
 
 test("supervisionSnapshotForSession: absent state is unavailable, corrupt is unavailable — never healthy", () => {
-  const absent = supervisionSnapshotForSession({ sessionRoot: tmp() });
+  const absent = supervisionSnapshotForSession({ sessionRoot: tmp(), aeA8nModule: A8N_MOD });
   assert.equal(absent.status, "unavailable");
   assert.equal(absent.source, "absent");
   const dir = tmp();
   writeFileSync(supervisionStatePath(dir), "not json");
-  const corrupt = supervisionSnapshotForSession({ sessionRoot: dir });
+  const corrupt = supervisionSnapshotForSession({ sessionRoot: dir, aeA8nModule: A8N_MOD });
   assert.equal(corrupt.status, "unavailable");
   assert.equal(corrupt.source, "corrupt");
 });
@@ -80,7 +85,7 @@ test("awaitSupervisionClassification: bounded wait returns blocking phase or tim
     deadline: new Date(Date.now() + 60_000).toISOString(),
     blocking: { host: "busy-suspected", detail: "AE busy", windows: [] },
   });
-  const hit = await awaitSupervisionClassification({ sessionRoot: dir }, { timeoutMs: 2_000 });
+  const hit = await awaitSupervisionClassification({ sessionRoot: dir, aeA8nModule: A8N_MOD }, { timeoutMs: 2_000 });
   assert.equal(hit.timedOut, false);
   assert.equal(hit.snapshot.phase, "blocked");
 
@@ -88,7 +93,7 @@ test("awaitSupervisionClassification: bounded wait returns blocking phase or tim
   const dir2 = tmp();
   writeDoc(dir2);
   const started = Date.now();
-  const miss = await awaitSupervisionClassification({ sessionRoot: dir2 }, { timeoutMs: 150, intervalMs: 30 });
+  const miss = await awaitSupervisionClassification({ sessionRoot: dir2, aeA8nModule: A8N_MOD }, { timeoutMs: 150, intervalMs: 30 });
   assert.equal(miss.timedOut, true);
   assert.ok(Date.now() - started < 2_000);
 });
@@ -113,6 +118,7 @@ function attachedSession(dir, { guard, policy } = {}) {
     policy: policy ?? { readOnly: true, mode: "attached", mutation: { allowedOps: [] } },
     targetGuard: guard ?? (async () => ({ ok: true })),
     runner: { call: async () => { throw new Error("runner must never be invoked by supervision reads"); } },
+    aeA8nModule: A8N_MOD,
     pin: null,
     close: async () => {},
   };
@@ -160,7 +166,7 @@ test("guardedSupervisionSnapshot: attached session without targetGuard fails clo
 test("guardedSupervisionSnapshot: owned a8n session reads unguarded; fake is null", async () => {
   const dir = tmp();
   writeDoc(dir);
-  const owned = { kind: "a8n", sessionRoot: dir, policy: null, targetGuard: null };
+  const owned = { kind: "a8n", sessionRoot: dir, policy: null, targetGuard: null, aeA8nModule: A8N_MOD };
   const snap = await guardedSupervisionSnapshot(owned);
   assert.equal(snap.status, "observed");
   assert.equal(snap.phase, "running");
@@ -190,7 +196,7 @@ test("recordFromExecuteResult attaches supervision snapshot additively", () => {
       }],
     },
   });
-  const supervision = supervisionSnapshotForSession({ sessionRoot: dir });
+  const supervision = supervisionSnapshotForSession({ sessionRoot: dir, aeA8nModule: A8N_MOD });
   const record = recordFromExecuteResult({
     result: { status: "FAILED", error: { code: "E_TIMEOUT", message: "timed out" } },
     outcome: "FAILED",

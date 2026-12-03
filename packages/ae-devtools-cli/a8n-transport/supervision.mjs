@@ -15,28 +15,29 @@
  *   <sessionDir>/monitor.lease.json     — the monitor lease record
  *
  * `sessionDir` is the ae-a8n session root (`slice.sessionRoot` for a8n
- * sessions). The durable FILE is the contract, not the npm export
- * surface: reads work for attached sessions, post-mortem session dirs,
- * and `--ae-a8n-root` builds that predate or postdate any single npm
- * pin. Per ADR-0018 (Issue #433) the decode is DELEGATED when the
- * resolved ae-a8n build exports `supervisionReport` —
- * `supervisionReportFor(mod, dir, options)` prefers
- * `mod.supervisionReport` (0.6.0+; 0.7.0 adds `stateFile`/`nextActions`
- * additively) and falls back to the local port below for builds
- * predating the export. The pinned `@ido-bata/ae-a8n@0.6.0` DOES export
- * the public supervision API (`supervisionReport`,
- * `readSupervisionState`, `decodeSupervisionDoc`,
- * `evaluateObservationHealth`, `waitForSupervisionPhase`,
- * `ae.supervisionState()`); `supportsSupervisionApi(mod)` reports
- * whether a resolved build offers it. The local decoder is a
- * line-for-line port of ae-a8n `state.ts` — same validation, same
- * bounded-wait invariant — kept as the compat fallback until the
- * ADR-0018 removal release, and `waitForSupervisionPhase` here keeps
- * the phase-deadline bound the upstream helper does not have, so it
- * is not a drop-in replacement (per-poll reads delegate; the deadline
- * arithmetic stays local).
+ * sessions).
  *
- * Honesty rules (mirroring ae-a8n state.ts):
+ * ADR-0018 removal release (Issue #434 / #425 T003): the decode, schema
+ * validation, heartbeat health re-evaluation and report assembly are
+ * DELEGATED to the resolved ae-a8n build's `supervisionReport` export —
+ * `supervisionReportFor(mod, dir, options)` requires it. ae-a8n 0.7.0+
+ * is the pinned minimum and returns the same `ae-a8n.supervision/v1`
+ * report contract plus `stateFile`/`nextActions` additively. There is
+ * no local decoder left: a build that does not export
+ * `supervisionReport` (pre-contract `--ae-a8n-root`, unresolvable
+ * install) yields an honest `unavailable` report — never a fabricated
+ * healthy one, and never a silent fallback to a second implementation.
+ * `supportsSupervisionApi(mod)` reports whether a resolved build offers
+ * the contract.
+ *
+ * `waitForSupervisionPhase` remains a LOCAL bounded-wait adapter: the
+ * upstream `waitForSupervisionPhase` does not bind waits to the phase
+ * `deadline` recorded in the state document, so the phase-deadline
+ * arithmetic stays here while every per-poll read delegates (per
+ * ADR-0018 §D2/D5-1). It is the single sanctioned local supervision
+ * primitive.
+ *
+ * Honesty rules (inherited from the upstream report contract):
  *
  *   - absent / corrupt / future-version state is `unavailable`, never a
  *     fabricated healthy report;
@@ -46,231 +47,13 @@
  *   - `monitor-lost` / `degraded` / `unavailable` health is NEVER folded
  *     into "healthy" by the verdict mapping below.
  */
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const SUPERVISION_SCHEMA_VERSION = "ae-a8n.supervision/v1";
 export const SUPERVISION_STATE_FILE = "supervision.json";
-export const MONITOR_LEASE_FILE = "monitor.lease.json";
-export const MONITOR_LEASE_SCHEMA_VERSION = "ae-a8n.monitor-lease/v1";
-export const DEFAULT_MONITOR_TTL_MS = 30 * 1000;
-
-export const SUPERVISION_PHASES = Object.freeze([
-  "running",
-  "blocked",
-  "recovering",
-  "resumed",
-  "needs-human",
-  "quarantined",
-]);
-
-export const OBSERVATION_HEALTHS = Object.freeze(["ok", "degraded", "monitor-lost", "unavailable"]);
-
-const PHASES = new Set(SUPERVISION_PHASES);
-const HEALTHS = new Set(OBSERVATION_HEALTHS);
-const HOST_STATES = new Set([
-  "none",
-  "process-gone",
-  "not-responding",
-  "busy-suspected",
-  "gui-session-lost",
-  "unknown",
-]);
-const TIERS = new Set(["auto-safe", "human-required", "report-only", "unknown"]);
-const PENDING_STATES = new Set(["in-flight", "timed-out", "unknown"]);
 
 export function supervisionStatePath(sessionDir) {
   return join(sessionDir, SUPERVISION_STATE_FILE);
-}
-
-export function monitorLeasePath(sessionDir) {
-  return join(sessionDir, MONITOR_LEASE_FILE);
-}
-
-function isRecord(v) {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-function isSupervisionWindow(v) {
-  return (
-    isRecord(v) &&
-    typeof v.title === "string" &&
-    typeof v.role === "string" &&
-    typeof v.blocking === "boolean" &&
-    typeof v.tier === "string" &&
-    TIERS.has(v.tier)
-  );
-}
-
-function isPendingRequest(v) {
-  return (
-    isRecord(v) &&
-    typeof v.id === "string" &&
-    typeof v.method === "string" &&
-    typeof v.since === "string" &&
-    typeof v.state === "string" &&
-    PENDING_STATES.has(v.state)
-  );
-}
-
-function isMonitorRecord(v) {
-  return (
-    isRecord(v) &&
-    typeof v.ownerId === "string" &&
-    typeof v.pid === "number" &&
-    typeof v.acquiredAt === "string" &&
-    typeof v.heartbeatAt === "string"
-  );
-}
-
-function isBlockingInfo(v) {
-  if (v === null) return true;
-  return (
-    isRecord(v) &&
-    typeof v.host === "string" &&
-    HOST_STATES.has(v.host) &&
-    typeof v.detail === "string" &&
-    Array.isArray(v.windows) &&
-    v.windows.every(isSupervisionWindow)
-  );
-}
-
-/**
- * Validate a parsed supervision document. Returns the doc or null — a
- * document that fails validation is corrupt, never partially trusted.
- * Mirrors ae-a8n `decodeSupervisionDoc` including the bounded-wait
- * invariant: blocked/recovering/needs-human/quarantined MUST carry a
- * deadline, so supervision waits are bounded by contract.
- */
-export function decodeSupervisionDoc(value) {
-  if (!isRecord(value)) return null;
-  if (value.schemaVersion !== SUPERVISION_SCHEMA_VERSION) return null;
-  if (typeof value.phase !== "string" || !PHASES.has(value.phase)) return null;
-  if (typeof value.observationHealth !== "string" || !HEALTHS.has(value.observationHealth)) return null;
-  if (typeof value.enteredAt !== "string" || typeof value.updatedAt !== "string") return null;
-  if (value.deadline !== null && typeof value.deadline !== "string") return null;
-  if (value.sessionId !== null && typeof value.sessionId !== "string") return null;
-  if (!isBlockingInfo(value.blocking)) return null;
-  if (!Array.isArray(value.pendingRequests) || !value.pendingRequests.every(isPendingRequest)) return null;
-  if (value.monitor !== null && !isMonitorRecord(value.monitor)) return null;
-  if (!Array.isArray(value.evidence) || !value.evidence.every((e) => typeof e === "string")) return null;
-  if (!Array.isArray(value.history)) return null;
-  const phase = value.phase;
-  if (
-    (phase === "blocked" || phase === "recovering" || phase === "needs-human" || phase === "quarantined") &&
-    value.deadline === null
-  ) {
-    return null;
-  }
-  return value;
-}
-
-/**
- * Read and validate the state document. Never throws for bad content.
- * @returns {{kind:"state",doc:object}|{kind:"absent"}|{kind:"corrupt",detail:string}}
- */
-export function readSupervisionState(sessionDir) {
-  const path = supervisionStatePath(sessionDir);
-  let text;
-  try {
-    text = readFileSync(path, "utf-8");
-  } catch (error) {
-    return error?.code === "ENOENT"
-      ? { kind: "absent" }
-      : { kind: "corrupt", detail: `state file exists but cannot be read: ${path}` };
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { kind: "corrupt", detail: `state file is not valid JSON: ${path}` };
-  }
-  const doc = decodeSupervisionDoc(parsed);
-  if (doc === null) {
-    return { kind: "corrupt", detail: `state file failed schema validation: ${path}` };
-  }
-  return { kind: "state", doc };
-}
-
-/**
- * Re-evaluate observation health at read time. The stored value is the
- * monitor's last claim; the heartbeat clock is the truth. Ported from
- * ae-a8n `evaluateObservationHealth` — same TTL default, same rules.
- */
-export function evaluateObservationHealth(doc, now = new Date(), monitorTtlMs = DEFAULT_MONITOR_TTL_MS) {
-  if (doc.monitor === null) {
-    return {
-      health: doc.observationHealth === "ok" ? "unavailable" : doc.observationHealth,
-      detail: doc.observationHealth === "ok" ? "no monitor is recorded" : null,
-    };
-  }
-  const heartbeatAt = Date.parse(doc.monitor.heartbeatAt);
-  if (Number.isNaN(heartbeatAt)) {
-    return { health: "monitor-lost", detail: "the recorded monitor heartbeat is unreadable" };
-  }
-  if (now.getTime() - heartbeatAt > monitorTtlMs) {
-    return {
-      health: "monitor-lost",
-      detail:
-        `the monitor heartbeat is stale (last beat ${doc.monitor.heartbeatAt}, ` +
-        `ttl ${monitorTtlMs}ms); the target's current GUI state is unknown`,
-    };
-  }
-  return { health: doc.observationHealth, detail: null };
-}
-
-/**
- * Build the supervision report for a session directory — the same shape
- * ae-a8n `supervisionReport()` returns (`ae-a8n.supervision/v1` report).
- * `status:"unavailable"` is an honest answer, never an empty success.
- */
-export function supervisionReport(sessionDir, options = {}) {
-  const now = options.now ?? new Date();
-  const readAt = now.toISOString();
-  const result = readSupervisionState(sessionDir);
-  if (result.kind === "absent") {
-    return {
-      status: "unavailable",
-      source: "absent",
-      reason:
-        "no supervision state exists for this session directory; " +
-        "either supervision never ran or the session dir is wrong",
-      readAt,
-    };
-  }
-  if (result.kind === "corrupt") {
-    return { status: "unavailable", source: "corrupt", reason: result.detail, readAt };
-  }
-  const evaluated = evaluateObservationHealth(result.doc, now, options.monitorTtlMs);
-  return {
-    status: "observed",
-    source: "state",
-    doc: result.doc,
-    health: evaluated.health,
-    healthDetail: evaluated.detail,
-    readAt,
-  };
-}
-
-/**
- * Read the monitor lease record (`monitor.lease.json`) for evidence.
- * Loose validation: the lease is informational for consumers — the
- * authoritative liveness signal is the heartbeat inside the state doc.
- * @returns {{kind:"lease",lease:object}|{kind:"absent"}|{kind:"corrupt",detail:string}}
- */
-export function readMonitorLease(sessionDir) {
-  const path = monitorLeasePath(sessionDir);
-  if (!existsSync(path)) return { kind: "absent" };
-  let parsed;
-  try {
-    parsed = JSON.parse(readFileSync(path, "utf-8"));
-  } catch {
-    return { kind: "corrupt", detail: `monitor lease file is not valid JSON: ${path}` };
-  }
-  if (!isRecord(parsed) || parsed.schemaVersion !== MONITOR_LEASE_SCHEMA_VERSION) {
-    return { kind: "corrupt", detail: `monitor lease failed schema validation: ${path}` };
-  }
-  return { kind: "lease", lease: parsed };
 }
 
 // ------------------------------------------------------------ assessment
@@ -479,43 +262,11 @@ export function aeA8nModuleFor(session) {
 }
 
 /**
- * Delegated supervision read (Issue #433 / ADR-0018 §D2 "委譲"): when
- * the resolved ae-a8n build exports `supervisionReport`, the upstream
- * implementation is authoritative — same `(sessionDir, {now,
- * monitorTtlMs})` call shape, same `ae-a8n.supervision/v1` report
- * contract (0.7.0+ adds `stateFile`/`nextActions` additively; consumers
- * read fields, never assume their absence). Builds predating the export
- * fall back to the local port, which stays until the compat-removal
- * release — this seam is the delegation path, not a second contract.
- */
-export function supervisionReportFor(mod, sessionDir, options = {}) {
-  if (supportsSupervisionApi(mod)) {
-    return mod.supervisionReport(sessionDir, options);
-  }
-  return supervisionReport(sessionDir, options);
-}
-
-/**
- * Read the supervision report for an open dev-loop session. Returns
- * null when the session has no ae-a8n session root (fake sessions) —
- * callers treat null as "supervision not applicable", which is honest:
- * a fake host has no GUI to supervise.
- *
- * Read-only by construction: this only reads files ae-a8n's monitor
- * published. It never starts a monitor, never takes a lease, never
- * touches After Effects — safe for attached sessions (Issue #410).
- */
-export function supervisionForSession(session, options = {}) {
-  const dir = sessionDirFor(session);
-  if (dir === null) return null;
-  return supervisionReportFor(aeA8nModuleFor(session), dir, options);
-}
-
-/**
  * Whether a resolved ae-a8n module exports the supervision API
- * (`supervisionReport` et al., ae-a8n #287). Informational only — the
- * durable-file reader above works regardless; this tells consumers
- * which read path a given ae-a8n build offers.
+ * (`supervisionReport`, ae-a8n #287; stateFile/nextActions additively
+ * from 0.7.0). This is now a HARD requirement for reads, not a
+ * preference: ADR-0018's removal release deleted the local decoder, so
+ * a build without the export cannot serve supervision state at all.
  */
 export function supportsSupervisionApi(mod) {
   return (
@@ -526,15 +277,69 @@ export function supportsSupervisionApi(mod) {
 }
 
 /**
+ * Delegated supervision read (Issue #433 / ADR-0018 §D2 "委譲"; local
+ * port removed in the #434 removal release): the resolved ae-a8n
+ * build's `supervisionReport` is the ONLY implementation — same
+ * `(sessionDir, {now, monitorTtlMs})` call shape, same
+ * `ae-a8n.supervision/v1` report contract.
+ *
+ * A module that lacks the export (pre-contract `--ae-a8n-root` build,
+ * failed resolution, synthetic session) gets an honest `unavailable`
+ * report — source "unsupported" — rather than a fabricated state or a
+ * second decoder. `supervisionEscalation` maps it to no escalation
+ * (honest non-applicability), and surfaces report it as unavailable.
+ */
+export function supervisionReportFor(mod, sessionDir, options = {}) {
+  if (supportsSupervisionApi(mod)) {
+    return mod.supervisionReport(sessionDir, options);
+  }
+  const now = options.now ?? new Date();
+  return {
+    status: "unavailable",
+    source: "unsupported",
+    reason:
+      "the resolved ae-a8n build does not export supervisionReport; " +
+      "supervision reads require ae-a8n >= 0.7.0 (or a --ae-a8n-root " +
+      "build providing the supervision contract)",
+    stateFile: supervisionStatePath(sessionDir),
+    nextActions: null,
+    readAt: now instanceof Date ? now.toISOString() : new Date().toISOString(),
+  };
+}
+
+/**
+ * Read the supervision report for an open dev-loop session. Returns
+ * null when the session has no ae-a8n session root (fake sessions) —
+ * callers treat null as "supervision not applicable", which is honest:
+ * a fake host has no GUI to supervise.
+ *
+ * Read-only by construction: this only reads files ae-a8n's monitor
+ * published via the upstream export. It never starts a monitor, never
+ * takes a lease, never touches After Effects — safe for attached
+ * sessions (Issue #410).
+ */
+export function supervisionForSession(session, options = {}) {
+  const dir = sessionDirFor(session);
+  if (dir === null) return null;
+  return supervisionReportFor(aeA8nModuleFor(session), dir, options);
+}
+
+/**
  * Bounded wait for a supervision phase transition (Issue #408:
  * "eliminate indefinite waits"). Polls the durable state file — never
  * AE — until `phases` includes the current phase, `timeoutMs` elapses,
  * or the document's own phase `deadline` passes, whichever is first.
  * The wait is ALWAYS bounded: a missing deadline does not extend it.
  *
+ * This is the ONE local supervision primitive kept by ADR-0018: the
+ * upstream `waitForSupervisionPhase` does not bind waits to the phase
+ * deadline, so the deadline arithmetic stays here. Every per-poll read
+ * still delegates to the resolved module's `supervisionReport`.
+ *
  * @param {object} [options.aeA8n] resolved ae-a8n module namespace —
- *   when it exports `supervisionReport` the per-poll reads delegate to
- *   the upstream implementation (Issue #433); absent → local port.
+ *   its `supervisionReport` performs each poll read; absent or
+ *   pre-contract → every poll reports `unavailable` and the wait ends
+ *   at `timeoutMs` (bounded, honest).
  * @returns {Promise<{timedOut:boolean, deadlineExceeded:boolean, report:object}>}
  */
 export async function waitForSupervisionPhase(sessionDir, {

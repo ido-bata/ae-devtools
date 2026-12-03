@@ -481,11 +481,12 @@ export async function callTool(name, args = {}, ctx = {}) {
         ? args.waitPhases.filter((p) => typeof p === "string" && p.length > 0)
         : null;
       // Issue #433: the durable-state decode delegates to the resolved
-      // ae-a8n build's supervisionReport when it exports one. Session-
-      // bound reads use the module the session itself resolved (it may
-      // differ from the npm pin under --ae-a8n-root); dir-addressed
-      // reads resolve lazily through the server — never opening a
-      // session — and degrade to the local port on failure.
+      // ae-a8n build's supervisionReport — the ONLY implementation since
+      // the ADR-0018 removal release (Issue #434). Session-bound reads
+      // use the module the session itself resolved (it may differ from
+      // the npm pin under --ae-a8n-root); dir-addressed reads resolve
+      // lazily through the server — never opening a session — and a
+      // missing/failed resolution yields an honest unavailable report.
       const supMod = (openSession !== null && explicitRoot === null
         ? aeA8nModuleFor(openSession)
         : null) ?? (typeof ctx.resolveSupervisionModule === "function"

@@ -18,6 +18,12 @@ import { createServer, SERVER_NAME } from "../server.mjs";
 import { loadTrustedCodec, createJsxRunner } from "../../trusted-execution/runner.mjs";
 import { openFakeSession } from "../../devtools-cli/fake-session.mjs";
 import { reapRun } from "../../devtools-cli/session-guard.mjs";
+import { supervisionReport as upstreamSupervisionReport } from "@ido-bata/ae-a8n";
+
+// Fake a8n-shaped sessions carry the same aeA8nModule openSliceSession
+// attaches (Issue #433); the durable supervision read delegates to the
+// real pinned export (Issue #434 removed the local decoder).
+const A8N_MOD = { supervisionReport: upstreamSupervisionReport };
 import { mkdtempSync, readdirSync, readFileSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
@@ -41,6 +47,7 @@ function fakeA8nSession() {
     ...s,
     kind: "a8n",
     evidenceLevel: "verified on real host (macOS)",
+    aeA8nModule: A8N_MOD,
     meta: { aeVersion: "26.5-fake", ownership: "owned", aeA8nHead: "deadbeef" },
   };
 }
@@ -388,6 +395,7 @@ function fakeAttachedSession(dir, { guard } = {}) {
     targetGuard: guard ?? (async () => ({ ok: true })),
     runner: base.runner,
     pin: base.pin,
+    aeA8nModule: A8N_MOD,
     meta: { aeVersion: "26.5-fake", ownership: "attached", attached: true },
     close: async () => {},
   };
