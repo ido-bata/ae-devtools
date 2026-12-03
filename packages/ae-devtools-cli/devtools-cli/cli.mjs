@@ -397,9 +397,10 @@ async function main() {
         : null;
       // Issue #433: standalone dir reads resolve the ae-a8n build the
       // same way sessions do (--ae-a8n-root overrides the npm pin) so
-      // the durable state is decoded by the build that wrote it when it
-      // exports supervisionReport; resolution failure degrades to the
-      // local file-contract port, never to a fabricated report.
+      // the durable state is decoded by the build's supervisionReport —
+      // the only implementation since the ADR-0018 removal release
+      // (Issue #434). Resolution failure or a pre-contract build yields
+      // an honest unavailable report, never a fabricated one.
       let supMod = null;
       try {
         supMod = (await resolveAeA8n({

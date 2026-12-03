@@ -83,8 +83,10 @@ session. The decode delegates to the resolved ae-a8n build's
 `supervisionReport` (the session's own module for session-bound reads;
 the server's `--ae-a8n-root`/npm resolution for dir-addressed reads,
 never opening a session). When the build provides them, upstream
-`stateFile`/`nextActions` ride the snapshot verbatim; builds predating
-the export fall back to the local file-contract port. `waitMs` +
+`stateFile`/`nextActions` ride the snapshot verbatim; a build without
+the export (or failed resolution) reports honest `unavailable` — the
+local decoder was removed in the ADR-0018 removal release (Issue #434).
+`waitMs` +
 `waitPhases` give a bounded phase wait honouring the document deadline.
 
 ## Protocol

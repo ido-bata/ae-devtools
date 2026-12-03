@@ -372,8 +372,9 @@ async function main() {
     // monitor-lost → unknown), never downgrade it.
     const supDir = supervisionDirFor(flags, loaded.marker);
     // Issue #433: delegate the durable-state decode to the resolved
-    // ae-a8n build's supervisionReport when it exports one; the local
-    // port stays the fallback for builds predating the export.
+    // ae-a8n build's supervisionReport — the only implementation since
+    // the ADR-0018 removal release (Issue #434); pre-contract builds
+    // get an honest unavailable report.
     const readSupervision = supDir === null ? null : () => supervisionReportFor(a8n, supDir);
 
     const gui = new a8n.MacGuiRecovery({ session, pid, screenshotDir: shotDir, allowConsoleSession: allowConsole });

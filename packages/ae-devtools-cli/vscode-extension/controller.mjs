@@ -28,6 +28,7 @@ import { closeSessionWithTimeout } from "../dev-loop/session-close.mjs";
 import { createSurfaceGuard } from "../dev-loop/surface-guard.mjs";
 import { lazyConsentAudit } from "../trusted-execution/consent-audit.mjs";
 import { recordsFromExecuteResult, buildPublishPlan } from "./diagnostics.mjs";
+import { resolveAeA8n } from "../a8n-transport/ae-a8n-resolve.mjs";
 import { PANEL_MUTATING_ACTIONS } from "../dev-loop/gui-panel.mjs";
 import { WORKSPACE_MUTATING_ACTIONS } from "../dev-loop/gui-workspace.mjs";
 import { EVIDENCE_MUTATING_ACTIONS } from "../dev-loop/gui-evidence.mjs";
@@ -138,10 +139,26 @@ export function createController(options = {}) {
     return sessionPromise;
   };
 
+  // Dir-addressed supervision reads (ae_supervision sessionRoot/wait
+  // paths that never opened a session) resolve the ae-a8n build the
+  // same way the MCP server does — lazy + memoized, --ae-a8n-root
+  // overrides the npm pin, failure degrades to an honest unavailable
+  // report (Issue #434: no local decoder remains).
+  let supervisionModulePromise = null;
+  const resolveSupervisionModule = () => {
+    if (!supervisionModulePromise) {
+      supervisionModulePromise = resolveAeA8n({ aeA8nRoot })
+        .then((r) => r?.mod ?? null)
+        .catch(() => null);
+    }
+    return supervisionModulePromise;
+  };
+
   async function tool(name, args) {
     const res = await callTool(name, args ?? {}, {
       getSession,
       sessionKind,
+      resolveSupervisionModule,
       peekSession: () => ({
         session: resolvedSession,
         opening: sessionPromise !== null && resolvedSession === null && !sessionFailed,
