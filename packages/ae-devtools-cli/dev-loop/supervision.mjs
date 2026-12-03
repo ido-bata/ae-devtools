@@ -17,8 +17,9 @@
  *     reads files, it never takes a lease or mutates the host.
  */
 import {
+  aeA8nModuleFor,
   supervisionForSession,
-  supervisionReport,
+  supervisionReportFor,
   supervisionSnapshot,
   supervisionStatePath,
   sessionDirFor,
@@ -26,7 +27,9 @@ import {
 } from "../a8n-transport/supervision.mjs";
 
 export {
+  aeA8nModuleFor,
   supervisionForSession,
+  supervisionReportFor,
   supervisionSnapshot,
   supervisionStatePath,
   waitForSupervisionPhase,
@@ -61,7 +64,9 @@ export function supervisionSnapshotForSession(session, options = {}) {
  */
 export function supervisionSnapshotForDir(sessionDir, options = {}) {
   if (typeof sessionDir !== "string" || sessionDir.length === 0) return null;
-  return supervisionSnapshot(supervisionReport(sessionDir, options));
+  // options.aeA8n (resolved module) delegates the decode/health read to
+  // the upstream export when the build provides it (Issue #433).
+  return supervisionSnapshot(supervisionReportFor(options?.aeA8n ?? null, sessionDir, options));
 }
 
 /**
@@ -75,6 +80,7 @@ export async function awaitSupervisionPhaseForDir(sessionDir, {
   timeoutMs = 5_000,
   intervalMs = 250,
   phases = BLOCKING_SUPERVISION_PHASES,
+  aeA8n = null,
 } = {}) {
   if (typeof sessionDir !== "string" || sessionDir.length === 0) {
     return { timedOut: false, deadlineExceeded: false, snapshot: null };
@@ -83,6 +89,7 @@ export async function awaitSupervisionPhaseForDir(sessionDir, {
     phases,
     timeoutMs,
     intervalMs,
+    aeA8n,
   });
   return {
     timedOut: outcome.timedOut,
@@ -193,7 +200,7 @@ export async function guardedSupervisionSnapshot(session, options = {}) {
       );
     }
   }
-  return supervisionSnapshot(supervisionReport(dir, options));
+  return supervisionSnapshot(supervisionReportFor(aeA8nModuleFor(session), dir, options));
 }
 
 /**
@@ -220,10 +227,88 @@ export async function awaitSupervisionClassification(session, {
     phases,
     timeoutMs,
     intervalMs,
+    aeA8n: aeA8nModuleFor(session),
   });
   return {
     timedOut: outcome.timedOut,
     deadlineExceeded: outcome.deadlineExceeded,
     snapshot: supervisionSnapshot(outcome.report),
   };
+}
+
+/**
+ * On-demand GUI observation for attached sessions (Issue #454).
+ *
+ * The durable supervision contract cannot see an attached host's
+ * windows: this session's own sessionRoot has no monitor for a
+ * process it does not own, so `guardedSupervisionSnapshot` can only
+ * ever report `unavailable` there. `ae.guiState()` is the read-only
+ * census ae-a8n exposes for exactly this gap (ae-a8n#598): it re-proves
+ * the census-selected target and lists the host's windows, including
+ * `blocking` flags for modal dialogs.
+ *
+ * This is an ANNOTATION, not a gate: reads are never refused because a
+ * modal exists — the attached lane exists to observe safely, and the
+ * honest answer is "here is what the host shows", not silence. The
+ * compact snapshot rides evidence so a wedged UI is visible instead of
+ * reads silently completing against it.
+ *
+ * @returns {Promise<object|null>} compact snapshot, or null when the
+ *   session exposes no guiState-capable ae handle (fake, older
+ *   ae-a8n, non-attached). Never throws — observation failure is
+ *   reported as status "unavailable" with the reason.
+ */
+export async function attachedGuiObservation(session, { timeoutMs = 10_000 } = {}) {
+  if (!isAttachedSession(session)) return null;
+  const ae = session?.slice?.ae ?? session?.ae ?? null;
+  if (ae === null || typeof ae !== "object" || typeof ae.guiState !== "function") {
+    return null;
+  }
+  let timer = null;
+  try {
+    const report = await Promise.race([
+      ae.guiState(),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`guiState observation timed out after ${timeoutMs}ms`)),
+          timeoutMs,
+        );
+      }),
+    ]);
+    const windows = Array.isArray(report?.windows) ? report.windows : [];
+    return {
+      status: report?.status ?? "unavailable",
+      ...(typeof report?.reason === "string" ? { reason: report.reason } : {}),
+      observedAt: report?.observedAt ?? new Date().toISOString(),
+      windowCount: windows.length,
+      blockingWindows: windows
+        .filter((w) => w?.blocking === true)
+        .map((w) => ({ title: w.title ?? null, role: w.role ?? null })),
+      // Census honesty (ae-a8n#330/#451): an AX-suspect report or
+      // unaccounted/foreign/unmatched windows mean the listing — and
+      // therefore `blockingWindows` — can under-report what is on
+      // screen. Carried verbatim so "no blocking windows" is never read
+      // as "clean screen proven".
+      ...(report?.status === "observed"
+        ? {
+            axSuspect: report.axSuspect === true,
+            axUnaccountedWindowCount: Array.isArray(report.axUnaccountedWindows)
+              ? report.axUnaccountedWindows.length
+              : 0,
+            axForeignWindowCount:
+              typeof report.axForeignWindowCount === "number" ? report.axForeignWindowCount : 0,
+            axUnmatchedWindowCount:
+              typeof report.axUnmatchedWindowCount === "number" ? report.axUnmatchedWindowCount : 0,
+          }
+        : {}),
+    };
+  } catch (error) {
+    return {
+      status: "unavailable",
+      reason: `guiState observation failed: ${String(error?.message ?? error)}`,
+      observedAt: new Date().toISOString(),
+    };
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
 }

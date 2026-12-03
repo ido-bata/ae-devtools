@@ -28,6 +28,11 @@ import { closeSessionWithTimeout } from "../dev-loop/session-close.mjs";
 import { createSurfaceGuard } from "../dev-loop/surface-guard.mjs";
 import { lazyConsentAudit } from "../trusted-execution/consent-audit.mjs";
 import { recordsFromExecuteResult, buildPublishPlan } from "./diagnostics.mjs";
+import { resolveAeA8n } from "../a8n-transport/ae-a8n-resolve.mjs";
+import { PANEL_MUTATING_ACTIONS } from "../dev-loop/gui-panel.mjs";
+import { WORKSPACE_MUTATING_ACTIONS } from "../dev-loop/gui-workspace.mjs";
+import { EVIDENCE_MUTATING_ACTIONS } from "../dev-loop/gui-evidence.mjs";
+import { INPUT_MUTATING_ACTIONS } from "../dev-loop/gui-input.mjs";
 import { buildAttachConfig, writeLaunchJson } from "../vscode-debugger/src/gen.mjs";
 import { validateLaunchJson, hasErrors } from "../vscode-debugger/src/schema.mjs";
 import { runPreflight } from "../vscode-debugger/src/preflight.mjs";
@@ -134,10 +139,26 @@ export function createController(options = {}) {
     return sessionPromise;
   };
 
+  // Dir-addressed supervision reads (ae_supervision sessionRoot/wait
+  // paths that never opened a session) resolve the ae-a8n build the
+  // same way the MCP server does — lazy + memoized, --ae-a8n-root
+  // overrides the npm pin, failure degrades to an honest unavailable
+  // report (Issue #434: no local decoder remains).
+  let supervisionModulePromise = null;
+  const resolveSupervisionModule = () => {
+    if (!supervisionModulePromise) {
+      supervisionModulePromise = resolveAeA8n({ aeA8nRoot })
+        .then((r) => r?.mod ?? null)
+        .catch(() => null);
+    }
+    return supervisionModulePromise;
+  };
+
   async function tool(name, args) {
     const res = await callTool(name, args ?? {}, {
       getSession,
       sessionKind,
+      resolveSupervisionModule,
       peekSession: () => ({
         session: resolvedSession,
         opening: sessionPromise !== null && resolvedSession === null && !sessionFailed,
@@ -301,6 +322,151 @@ export function createController(options = {}) {
         return uiDeclined("verify consent declined");
       }
       return withDiagnostics(await tool("ae_verify", { consent: "grant" }));
+    },
+
+    /**
+     * ae-a8n GUI panel surface (Issue #436 / ae-a8n#343): identify /
+     * measure / resize / restore / capture / capabilities via the
+     * ae_panel MCP tool — the same dev-loop/gui-panel.mjs adapter the
+     * CLI uses, so runtime facts are identical across surfaces. NOT a
+     * registry dispatch: it never crosses runOperation; ae-a8n's own
+     * panelMutationGate and UNKNOWN-hold rules apply host-side.
+     * One UI consent confirm gates every action (even read-only ones
+     * lazily open a session that can launch AE); mutating actions are
+     * modal and named as GUI mutations.
+     */
+    async panel({ action, locator, size } = {}) {
+      if (typeof action !== "string" || action.length === 0) {
+        return {
+          schema: EXTENSION_SCHEMA,
+          status: "refused",
+          stage: "adapter",
+          reason: "USAGE",
+          detail: "ae-devtools.panel requires an action (capabilities|identify|measure|resize|restore|capture)",
+          dispatched: false,
+        };
+      }
+      const mutating = PANEL_MUTATING_ACTIONS.includes(action);
+      const consent = await ui.confirm({
+        title: `Panel ${action} on ${sessionKind} session?`,
+        detail: mutating
+          ? `'${action}' MUTATES After Effects GUI panel state (ae-a8n panelMutationGate applies host-side). Evidence level is NOT upgraded by this command.`
+          : `'${action}' observes the ae-a8n GUI panel surface. Opening the session can launch AE; evidence level is NOT upgraded by this command.`,
+        modal: true,
+      });
+      if (!consent) {
+        return uiDeclined(`panel '${action}' consent declined`);
+      }
+      return tool("ae_panel", { action, locator, size, consent: "grant" });
+    },
+
+    /**
+     * ae-a8n workspace surface (Issue #438 / ae-a8n#345): observe /
+     * listWorkspaces / switchTo / arrange / verifyRestore / capabilities
+     * via the ae_workspace MCP tool — the same dev-loop/gui-workspace.mjs
+     * adapter the CLI uses. NOT a registry dispatch: it never crosses
+     * runOperation; ae-a8n's workspaceMutationGate and UNKNOWN-hold
+     * rules apply host-side (switchTo is permitted on the cleared
+     * menu-invoke class; arrange reports unsupported until the drag
+     * vehicle lands). One UI consent confirm gates every action —
+     * even read-only ones lazily open a session that can launch AE;
+     * mutating actions are modal and named as GUI mutations.
+     */
+    async workspace({ action, name, request, expected } = {}) {
+      if (typeof action !== "string" || action.length === 0) {
+        return {
+          schema: EXTENSION_SCHEMA,
+          status: "refused",
+          stage: "adapter",
+          reason: "USAGE",
+          detail: "ae-devtools.workspace requires an action (capabilities|observe|listWorkspaces|switchTo|arrange|verifyRestore)",
+          dispatched: false,
+        };
+      }
+      const mutating = WORKSPACE_MUTATING_ACTIONS.includes(action);
+      const consent = await ui.confirm({
+        title: `Workspace ${action} on ${sessionKind} session?`,
+        detail: mutating
+          ? `'${action}' MUTATES After Effects GUI workspace state (ae-a8n workspaceMutationGate applies host-side). Evidence level is NOT upgraded by this command.`
+          : `'${action}' observes the ae-a8n workspace surface. Opening the session can launch AE; evidence level is NOT upgraded by this command.`,
+        modal: true,
+      });
+      if (!consent) {
+        return uiDeclined(`workspace '${action}' consent declined`);
+      }
+      return tool("ae_workspace", { action, name, request, expected, consent: "grant" });
+    },
+
+    /**
+     * ae-a8n GUI-evidence surface (Issue #439 / ae-a8n#346): document /
+     * refs / setRefs / artifacts / join / discover / recordStart /
+     * recordStop / recordActive / capabilities via the ae_evidence MCP
+     * tool — the same dev-loop/gui-evidence.mjs adapter the CLI uses.
+     * NOT a registry dispatch: it never crosses runOperation; ae-a8n's
+     * §5.7 recording-authorization gate applies host-side and
+     * options.authorization passes through VERBATIM. One UI consent
+     * confirm gates every action — even read-only ones lazily open a
+     * session that can launch AE; state-changing actions are modal.
+     */
+    async evidence({ action, requestId, refs, scope, options, id } = {}) {
+      if (typeof action !== "string" || action.length === 0) {
+        return {
+          schema: EXTENSION_SCHEMA,
+          status: "refused",
+          stage: "adapter",
+          reason: "USAGE",
+          detail: "ae-devtools.evidence requires an action (capabilities|document|refs|setRefs|artifacts|join|discover|recordStart|recordStop|recordActive)",
+          dispatched: false,
+        };
+      }
+      const mutating = EVIDENCE_MUTATING_ACTIONS.includes(action);
+      const consent = await ui.confirm({
+        title: `Evidence ${action} on ${sessionKind} session?`,
+        detail: mutating
+          ? `'${action}' CHANGES evidence/recording state (recording lifecycle, consumerRefs, or render discovery). The §5.7 authorization grant is forwarded verbatim — this command never mints consent.`
+          : `'${action}' reads the ae-a8n GUI-evidence index. Opening the session can launch AE; evidence level is NOT upgraded by this command.`,
+        modal: true,
+      });
+      if (!consent) {
+        return uiDeclined(`evidence '${action}' consent declined`);
+      }
+      return tool("ae_evidence", { action, requestId, refs, scope, options, id, consent: "grant" });
+    },
+
+    /**
+     * ae-a8n OS-input surface (Issue #437 / ae-a8n#344): capabilities /
+     * identify / IME+clipboard observe / gated mutations via the
+     * ae_input MCP tool — the same dev-loop/gui-input.mjs adapter the
+     * CLI uses. NOT a registry dispatch: ae-a8n's inputMutationGate,
+     * GUI lease, focus proof and cleanup apply host-side, and mutation
+     * verdicts pass through verbatim (a refusal is evidence, not an
+     * exception). One UI consent confirm gates every action — even
+     * read-only ones lazily open a session that can launch AE;
+     * state-changing actions are modal.
+     */
+    async input({ action, locator, args } = {}) {
+      if (typeof action !== "string" || action.length === 0) {
+        return {
+          schema: EXTENSION_SCHEMA,
+          status: "refused",
+          stage: "adapter",
+          reason: "USAGE",
+          detail: "ae-devtools.input requires an action (capabilities|identify|imeModeQuery|clipboardRead|compositionObserve|focus|press|keyDown|keyUp|typeSequential|typeDirect|selectAll|replace|deleteBackward|deleteForward|clipboardWrite|imeModeSelect|click|drag|scroll|hover)",
+          dispatched: false,
+        };
+      }
+      const mutating = INPUT_MUTATING_ACTIONS.includes(action);
+      const consent = await ui.confirm({
+        title: `Input ${action} on ${sessionKind} session?`,
+        detail: mutating
+          ? `'${action}' POSTS OS-level input to the After Effects GUI (keys/clicks/text/clipboard). ae-a8n's inputMutationGate, focus proof and cleanup apply host-side — the verdict passes through verbatim; this command never bypasses a gate.`
+          : `'${action}' reads input/IME/clipboard state on the ae-a8n input surface. Opening the session can launch AE; evidence level is NOT upgraded by this command.`,
+        modal: true,
+      });
+      if (!consent) {
+        return uiDeclined(`input '${action}' consent declined`);
+      }
+      return tool("ae_input", { action, locator, args, consent: "grant" });
     },
 
     /**

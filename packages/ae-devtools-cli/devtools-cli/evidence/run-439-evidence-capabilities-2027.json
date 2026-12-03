@@ -1,0 +1,24 @@
+{
+  "schema": "ae-devtools.evidence/v1",
+  "action": "capabilities",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "dd7e1f8eb64f7a3ccbeedcd1962c82d770344f90",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-02T00:22:02.878Z",
+  "status": "ok",
+  "result": {
+    "evidenceApi": true,
+    "recordApi": true
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

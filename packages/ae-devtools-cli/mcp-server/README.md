@@ -29,8 +29,65 @@ never presented as real-host verification.**
   opener.
 
 The session is opened lazily on the first consented `ae_execute`/
-`ae_verify`, shared for the server lifetime, and closed on stdin EOF /
-SIGINT / SIGTERM.
+`ae_verify`/`ae_panel`/`ae_workspace`, shared for the server lifetime,
+and closed on stdin EOF / SIGINT / SIGTERM.
+
+`ae_panel` (Issue #436 / ae-a8n#343) exposes the ae-a8n GUI panel
+surface — `capabilities`/`identify`/`measure`/`resize`/`restore`/`capture`
+by PanelLocator — directly on the session host, never through the JSX
+registry. It is not a registry op: ae-a8n's `panelMutationGate` and
+UNKNOWN-hold rules apply host-side, and the tool returns
+`ae-devtools.panel/v1` with honest `unavailable`/`unsupported`/
+`refused`/`error` statuses plus `nextActions`. `consent:"grant"` is
+required for every action — even read-only ones lazily open a session
+that can launch AE.
+
+`ae_workspace` (Issue #438 / ae-a8n#345) exposes the ae-a8n workspace
+surface — `capabilities`/`observe`/`listWorkspaces`/`switchTo(name)`/
+`arrange(request)`/`verifyRestore(expected)` — directly on the session
+host, never through the JSX registry. It is not a registry op: ae-a8n's
+`workspaceMutationGate` and UNKNOWN-hold rules apply host-side
+(`switchTo` is permitted on the cleared menu-invoke class; `arrange`
+reports `unsupported` until the drag vehicle lands), and the tool
+returns `ae-devtools.workspace/v1` with the same honest status +
+`nextActions` contract. `consent:"grant"` is required for every action.
+
+`ae_evidence` (Issue #439 / ae-a8n#346) exposes the ae-a8n GUI-evidence
+surface — `capabilities`/`document`/`refs`/`setRefs`/`artifacts`/`join`/
+`discover`/`recordStart`/`recordStop`/`recordActive` — directly on the
+session host, never through the JSX registry. It is not a registry op:
+the §5.7 recording-authorization gate applies host-side and
+`options.authorization` passes through VERBATIM — this surface never
+mints consent. The tool returns `ae-devtools.evidence/v1` with the same
+honest status + `nextActions` contract. `consent:"grant"` is required
+for every action.
+
+`ae_input` (Issue #437 / ae-a8n#344) exposes the ae-a8n OS-input
+surface — `capabilities`/`identify`/`imeModeQuery`/`clipboardRead`/
+`compositionObserve` plus gated mutations (`focus`/`press`/`keyDown`/
+`keyUp`/`typeSequential`/`typeDirect`/`selectAll`/`replace`/
+`deleteBackward`/`deleteForward`/`clipboardWrite`/`imeModeSelect`/
+`click`/`drag`/`scroll`/`hover`) — directly on the session host, never
+through the JSX registry. It is not a registry op: ae-a8n's
+`inputMutationGate`, GUI lease, three-step focus proof and §5.5
+cleanup apply host-side, and mutations return the `InputAuditRecord`
+verdict verbatim — a refusal is evidence, not an exception. The tool
+returns `ae-devtools.input/v1` with the same honest status +
+`nextActions` contract. `consent:"grant"` is required for every
+action.
+
+`ae_supervision` (Issue #409, delegation per #433 / ADR-0018) reads the
+durable `ae-a8n.supervision/v1` report — phase, observation health,
+needs-human detail — for an explicit `sessionRoot` or the already-open
+session. The decode delegates to the resolved ae-a8n build's
+`supervisionReport` (the session's own module for session-bound reads;
+the server's `--ae-a8n-root`/npm resolution for dir-addressed reads,
+never opening a session). When the build provides them, upstream
+`stateFile`/`nextActions` ride the snapshot verbatim; a build without
+the export (or failed resolution) reports honest `unavailable` — the
+local decoder was removed in the ADR-0018 removal release (Issue #434).
+`waitMs` +
+`waitPhases` give a bounded phase wait honouring the document deadline.
 
 ## Protocol
 

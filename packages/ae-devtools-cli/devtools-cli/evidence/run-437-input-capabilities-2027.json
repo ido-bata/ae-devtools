@@ -1,0 +1,90 @@
+{
+  "schema": "ae-devtools.input/v1",
+  "action": "capabilities",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "dd7e1f8eb64f7a3ccbeedcd1962c82d770344f90",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-02T00:41:07.468Z",
+  "status": "ok",
+  "result": {
+    "platform": "darwin",
+    "sessionKind": "shared",
+    "focus": {
+      "support": "partial",
+      "verification": "automated test",
+      "gate": "closed",
+      "reason": "focus readback helper implemented (input-focus.swift: AXFocusedUIElement/AXFocusedWindow/kAXFocused path) plus the fake-tested three-step proof; focus *request* is not implemented, so session-stream ops still refuse focus-unproven — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+    },
+    "keyPosting": {
+      "support": "implemented",
+      "verification": "automated test",
+      "gate": "closed",
+      "reason": "CGEventCreateKeyboardEvent/CGEventPost helpers implemented (input-post.swift, kCGHIDEventTap/kCGSessionEventTap) with modifier-flag tracking; whether posting traverses the input-method stack is the unverified Tier-1b question — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+    },
+    "sequentialText": {
+      "support": "implemented",
+      "verification": "automated test",
+      "gate": "closed",
+      "reason": "per-character unicode posting implemented (input-post type); IME-path delivery unverified — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+    },
+    "directText": {
+      "support": "implemented",
+      "verification": "automated test",
+      "gate": "closed",
+      "reason": "NSPasteboard write + bulk unicode post implemented; labelled direct-entry and never IME evidence (spec §4.2) — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+    },
+    "selectionOps": {
+      "support": "partial",
+      "verification": "automated test",
+      "gate": "closed",
+      "reason": "modifier+key combos ride the key poster; selection readback (AXSelectedTextRange) is not implemented — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+    },
+    "clipboard": {
+      "support": "implemented",
+      "verification": "automated test",
+      "gate": "closed",
+      "reason": "NSPasteboard snapshot/write/restore implemented with promised-flavor capture and private stash restore; shared-state gate applies — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+    },
+    "mouseExtended": {
+      "support": "partial",
+      "verification": "automated test",
+      "gate": "closed",
+      "reason": "click delivery exists for dialog recovery but drag/scroll/hover are new and unverified; coordinates must come from the re-verified element frame, never remembered positions"
+    },
+    "imeMode": {
+      "support": "needs-human",
+      "verification": "implemented",
+      "gate": "closed",
+      "reason": "TIS input-source helpers implemented (input-source.swift: current/list/select); selecting needs an installed Japanese input source — a machine without one reports unavailable, a valid answer — macOS helpers implemented (#372): scripts/isolated-session/input-*.swift + src/input/darwin.ts over runInSession — compile/validation tested, real delivery unverified, gate closed"
+    },
+    "compositionObserve": {
+      "support": "unsupported",
+      "verification": "implemented",
+      "gate": "closed",
+      "reason": "the Tier-1a contract exists (fixture self-report primary, CDP feasibility unverified, AX marked-text best-effort); no fixture panel or CDP investigation has run yet — real-host only"
+    },
+    "osImeEndToEnd": {
+      "support": "unsupported",
+      "verification": "unverified",
+      "gate": "needs-human",
+      "reason": "the Tier-1b OS-IME end-to-end claim requires a real host with a Japanese IME; blocked the same class as #339 until an owned AE launch is possible — CDP/DOM-value shortcuts are forbidden evidence (spec §4.2)"
+    },
+    "globalInputAuthorization": {
+      "support": "unavailable",
+      "verification": "automated test",
+      "gate": "closed",
+      "reason": "shared console session: session-stream and shared-state input can land in a foreign app if focus proof is wrong; requires an explicit target-scoped grant plus the A-SAFETY input gate — the A-SAFETY input gate (docs/gui-supervision-safety-gates.md) has cleared no input class and global-input authorization has no grant path; platform helpers exist at implemented/automated-test level at best and nothing is verified on a real host; the contract and gate logic are implemented and fake-tested, delivery is not proven"
+    }
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

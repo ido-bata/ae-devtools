@@ -1,0 +1,244 @@
+{
+  "schema": "ae-devtools.workspace/v1",
+  "action": "verifyRestore",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T21:25:06.959Z",
+  "status": "ok",
+  "result": {
+    "expected": {
+      "pid": 35664,
+      "identity": {
+        "status": "resolved",
+        "target": {
+          "pid": 35664,
+          "workspace": {
+            "name": "すべてのパネル",
+            "persisted": false
+          },
+          "resolvedAt": "2026-12-01T21:23:45.223Z"
+        },
+        "item": {
+          "title": "すべてのパネル",
+          "path": [
+            10,
+            1,
+            1
+          ],
+          "enabled": true,
+          "check": "checked",
+          "persisted": false
+        }
+      },
+      "menu": {
+        "available": true,
+        "reason": null,
+        "truncated": false
+      },
+      "panels": [
+        {
+          "kind": "window",
+          "title": "名称未設定プロジェクト",
+          "role": "AXLayoutArea",
+          "subrole": "AXDialog",
+          "frame": {
+            "x": 80,
+            "y": 60,
+            "width": 700,
+            "height": 500
+          },
+          "attribution": "owned"
+        }
+      ],
+      "failures": [],
+      "xml": {
+        "status": "observed",
+        "reason": null,
+        "snapshot": {
+          "preferencesDir": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0",
+          "layout": "darwin-library-preferences",
+          "versionDir": "27.0",
+          "files": [],
+          "missingStores": [
+            {
+              "kind": "modified",
+              "expectedPath": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0/ModifiedWorkspaces"
+            },
+            {
+              "kind": "original",
+              "expectedPath": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0/OriginalUserWorkspaces"
+            }
+          ]
+        }
+      },
+      "observedAt": "2026-12-01T21:23:44.932Z"
+    },
+    "current": {
+      "pid": 61261,
+      "identity": {
+        "status": "resolved",
+        "target": {
+          "pid": 61261,
+          "workspace": {
+            "name": "デフォルト",
+            "persisted": false
+          },
+          "resolvedAt": "2026-12-01T21:25:06.846Z"
+        },
+        "item": {
+          "title": "デフォルト",
+          "path": [
+            10,
+            1,
+            7
+          ],
+          "enabled": true,
+          "check": "checked",
+          "persisted": false
+        }
+      },
+      "menu": {
+        "available": true,
+        "reason": null,
+        "truncated": false
+      },
+      "panels": [
+        {
+          "kind": "window",
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "frame": {
+            "x": 698,
+            "y": 720,
+            "width": 250,
+            "height": 600
+          },
+          "attribution": "owned"
+        },
+        {
+          "kind": "window",
+          "title": "名称未設定プロジェクト",
+          "role": "AXLayoutArea",
+          "subrole": "AXDialog",
+          "frame": {
+            "x": 80,
+            "y": 60,
+            "width": 700,
+            "height": 500
+          },
+          "attribution": "owned"
+        }
+      ],
+      "failures": [],
+      "xml": {
+        "status": "observed",
+        "reason": null,
+        "snapshot": {
+          "preferencesDir": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0",
+          "layout": "darwin-library-preferences",
+          "versionDir": "27.0",
+          "files": [],
+          "missingStores": [
+            {
+              "kind": "modified",
+              "expectedPath": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0/ModifiedWorkspaces"
+            },
+            {
+              "kind": "original",
+              "expectedPath": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0/OriginalUserWorkspaces"
+            }
+          ]
+        }
+      },
+      "observedAt": "2026-12-01T21:25:06.564Z"
+    },
+    "activeNameMatches": false,
+    "frames": {
+      "compared": 1,
+      "matched": 1,
+      "mismatches": [
+        {
+          "expected": null,
+          "actual": {
+            "kind": "window",
+            "title": "",
+            "role": "AXLayoutArea",
+            "subrole": "AXFloatingWindow",
+            "frame": {
+              "x": 698,
+              "y": 720,
+              "width": 250,
+              "height": 600
+            },
+            "attribution": "owned"
+          }
+        }
+      ]
+    },
+    "framesRestored": false,
+    "xml": {
+      "checked": 0,
+      "unchanged": 0,
+      "changed": [],
+      "missing": []
+    },
+    "monitors": {
+      "topology": {
+        "status": "unknown",
+        "displayCount": null,
+        "reason": "display census could not run (/Library/Developer/CommandLineTools/usr/bin/python3): Traceback (most recent call last):\n  File \"<string>\", line 20, in <module>\n  File \"/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/ctypes/__init__.py\", line 379, in __getattr__\n    func = self.__getitem__(name)\n  File \"/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/ctypes/__init__.py\", line 384, in __getitem__\n    func = self._FuncPtr((name_or_ordinal, self))\nAttributeError: dlsym(0x29df90708, CGDisplayBackingScaleFactor): symbol not found"
+      },
+      "frames": [
+        {
+          "frame": {
+            "x": 698,
+            "y": 720,
+            "width": 250,
+            "height": 600
+          },
+          "title": "",
+          "monitor": {
+            "displayIds": [],
+            "crossesDisplays": false,
+            "mixedDpi": false,
+            "pixelSize": null,
+            "backingScaleFactor": null
+          }
+        },
+        {
+          "frame": {
+            "x": 80,
+            "y": 60,
+            "width": 700,
+            "height": 500
+          },
+          "title": "名称未設定プロジェクト",
+          "monitor": {
+            "displayIds": [],
+            "crossesDisplays": false,
+            "mixedDpi": false,
+            "pixelSize": null,
+            "backingScaleFactor": null
+          }
+        }
+      ],
+      "mixedDpiFrames": [],
+      "censusAvailable": false
+    },
+    "verdict": "mismatch",
+    "observedAt": "2026-12-01T21:25:06.959Z"
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

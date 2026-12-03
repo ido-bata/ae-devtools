@@ -258,7 +258,7 @@ try {
 
       const list = await request("tools/list");
       const names = (list.result?.tools ?? []).map((t) => t.name).sort();
-      assertNode.deepEqual(names, ["ae_discover", "ae_execute", "ae_inspect", "ae_session", "ae_supervision", "ae_verify"], "tools/list mismatch");
+      assertNode.deepEqual(names, ["ae_discover", "ae_evidence", "ae_execute", "ae_input", "ae_inspect", "ae_panel", "ae_session", "ae_supervision", "ae_verify", "ae_workspace"], "tools/list mismatch");
 
       // Consent default deny still holds through the packaged bin: an
       // ae_execute without consent must be refused before any session.
@@ -270,6 +270,47 @@ try {
       assertNode.equal(deniedPayload.status, "refused");
       assertNode.equal(deniedPayload.reason, "CONSENT_NOT_GRANTED");
       assertNode.equal(deniedPayload.dispatched, false);
+
+      // ae_panel (Issue #436) shares the consent contract: without
+      // consent:"grant" it must refuse before any session opens.
+      const panelDenied = await request("tools/call", {
+        name: "ae_panel",
+        arguments: { action: "capabilities" },
+      });
+      const panelDeniedPayload = JSON.parse(panelDenied.result.content[0].text);
+      assertNode.equal(panelDeniedPayload.status, "refused");
+      assertNode.equal(panelDeniedPayload.reason, "CONSENT_NOT_GRANTED");
+      assertNode.equal(panelDeniedPayload.dispatched, false);
+
+      // ae_workspace (Issue #438) shares the same consent contract.
+      const workspaceDenied = await request("tools/call", {
+        name: "ae_workspace",
+        arguments: { action: "observe" },
+      });
+      const workspaceDeniedPayload = JSON.parse(workspaceDenied.result.content[0].text);
+      assertNode.equal(workspaceDeniedPayload.status, "refused");
+      assertNode.equal(workspaceDeniedPayload.reason, "CONSENT_NOT_GRANTED");
+      assertNode.equal(workspaceDeniedPayload.dispatched, false);
+
+      // ae_evidence (Issue #439) shares the same consent contract.
+      const evidenceDenied = await request("tools/call", {
+        name: "ae_evidence",
+        arguments: { action: "document" },
+      });
+      const evidenceDeniedPayload = JSON.parse(evidenceDenied.result.content[0].text);
+      assertNode.equal(evidenceDeniedPayload.status, "refused");
+      assertNode.equal(evidenceDeniedPayload.reason, "CONSENT_NOT_GRANTED");
+      assertNode.equal(evidenceDeniedPayload.dispatched, false);
+
+      // ae_input (Issue #437) shares the same consent contract.
+      const inputDenied = await request("tools/call", {
+        name: "ae_input",
+        arguments: { action: "identify", locator: { title: "x" } },
+      });
+      const inputDeniedPayload = JSON.parse(inputDenied.result.content[0].text);
+      assertNode.equal(inputDeniedPayload.status, "refused");
+      assertNode.equal(inputDeniedPayload.reason, "CONSENT_NOT_GRANTED");
+      assertNode.equal(inputDeniedPayload.dispatched, false);
 
       child.stdin.end();
       const code = await new Promise((resolve) => child.on("exit", resolve));

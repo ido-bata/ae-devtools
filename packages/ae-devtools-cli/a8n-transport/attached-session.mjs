@@ -65,6 +65,15 @@
  * attested at open (no pid) refuse mutating ops the same way; reads
  * are unaffected.
  *
+ * Modal gate (Issue #454): revalidateTarget() also consults
+ * `ae.guiState()` — the read-only window census ae-a8n exposes for
+ * attach sessions since 0.7.0 (ae-a8n#598) — and refuses mutating
+ * dispatch with ATTACHED_MODAL_PRESENT while the host shows blocking
+ * windows. Read dispatches are never gated; dev-loop surfaces annotate
+ * their evidence with the same observation (dev-loop/supervision.mjs
+ * attachedGuiObservation) so a wedged UI is visible instead of reads
+ * silently completing against it.
+ *
  * Project pin: `options.projectFile` names the project file the
  * caller expects the attached AE to have open. After attach the open
  * project's file is compared (normalized, case-folded on
@@ -759,6 +768,30 @@ export async function openAttachedSliceSession(options = {}) {
               `mutating dispatch refused`,
           );
         }
+        // Modal gate (Issue #454): a blocking window on the attached
+        // host means the UI is in a state mutations must not touch.
+        // guiState() is the on-demand census — no supervision file is
+        // required — and since ae-a8n 0.7.0 (ae-a8n#598) it re-proves
+        // the census-selected attach target, so an "observed" report
+        // here is about THIS host. "unavailable" reports and builds
+        // without guiState skip the check — recorded, not silent.
+        if (typeof ae.guiState === "function") {
+          const gs = await ae.guiState();
+          const blocking =
+            gs?.status === "observed" && Array.isArray(gs.windows)
+              ? gs.windows.filter((w) => w.blocking === true)
+              : [];
+          if (blocking.length > 0) {
+            return refuseGuard(
+              "ATTACHED_MODAL_PRESENT",
+              `the attached After Effects shows ${blocking.length} blocking ` +
+                `window(s) (${blocking
+                  .map((w) => w.title ?? w.role ?? "?")
+                  .join(", ")}); mutating dispatch refused — resolve the ` +
+                `dialog on the host first`,
+            );
+          }
+        }
         return { ok: true };
       } catch (error) {
         return refuseGuard(
@@ -849,6 +882,10 @@ export async function openAttachedSliceSession(options = {}) {
           },
       negotiateCapabilities: aeA8nMod.negotiateCapabilities,
       assertDispatchAllowed: aeA8nMod.assertDispatchAllowed,
+      // Resolved ae-a8n module namespace (Issue #433) — see
+      // a8n-transport/session.mjs; supervision reads delegate to
+      // upstream exports when the build provides them.
+      aeA8nModule: aeA8nMod,
     };
   } catch (error) {
     let closeError = null;

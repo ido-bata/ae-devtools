@@ -23,6 +23,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { openFakeSession } from "../devtools-cli/fake-session.mjs";
+import { createGuiPanel } from "./gui-panel.mjs";
+import { createGuiWorkspace } from "./gui-workspace.mjs";
+import { createGuiEvidence } from "./gui-evidence.mjs";
+import { createGuiInput } from "./gui-input.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXP = join(HERE, "..");
@@ -53,6 +57,10 @@ export async function openSession(kind = "fake", options = {}) {
     const s = openFakeSession();
     return {
       ...s, meta: s.meta ?? null, slice: null, policy: null, targetGuard: null,
+      panel: null,
+      workspace: null,
+      evidence: null,
+      input: null,
       hostProjectGuard: null, hostProjectGuardRequired: false,
     };
   }
@@ -103,6 +111,25 @@ export async function openSession(kind = "fake", options = {}) {
       // runOperation immediately before each mutating dispatch. Null
       // for sessions without an attested target identity.
       targetGuard: typeof s.revalidateTarget === "function" ? s.revalidateTarget : null,
+      // ae-a8n panel surface (Issue #436 / ae-a8n#343): identifies /
+      // measures / resizes / captures GUI panels directly on the AE
+      // host object — never through the JSX registry. `available:false`
+      // when the resolved ae-a8n predates the panel API.
+      panel: createGuiPanel(s.ae),
+      // ae-a8n workspace surface (Issue #438 / ae-a8n#345): observe /
+      // listWorkspaces / switchTo / arrange / verifyRestore directly on
+      // the AE host object — never through the JSX registry.
+      workspace: createGuiWorkspace(s.ae),
+      // ae-a8n GUI-evidence surface (Issue #439 / ae-a8n#346): evidence
+      // index reads, consumerRefs, same-run join, render discovery and
+      // the record lifecycle — never through the JSX registry. The
+      // §5.7 authorization grant passes through verbatim.
+      evidence: createGuiEvidence(s.ae),
+      // ae-a8n OS-input surface (Issue #437 / ae-a8n#344): capabilities /
+      // identify / IME+clipboard observe / gated mutations — never
+      // through the JSX registry. inputMutationGate/focus proof/cleanup
+      // stay host-side.
+      input: createGuiInput(s.ae),
       // Host-side project guard (Issue #385): the session-attested
       // app.project.file.fsName forwarded into runOperation, which
       // injects it into the consent-bound source. Required on the
@@ -150,6 +177,14 @@ export async function openSession(kind = "fake", options = {}) {
       slice: s,
       policy: null,
       targetGuard: null,
+      // ae-a8n panel surface — see a8n-attached above (Issue #436).
+      panel: createGuiPanel(s.ae),
+      // ae-a8n workspace surface — see a8n-attached above (Issue #438).
+      workspace: createGuiWorkspace(s.ae),
+      // ae-a8n GUI-evidence surface — see a8n-attached above (Issue #439).
+      evidence: createGuiEvidence(s.ae),
+      // ae-a8n OS-input surface (Issue #437 / ae-a8n#344).
+      input: createGuiInput(s.ae),
       hostProjectGuard: null,
       hostProjectGuardRequired: false,
     };

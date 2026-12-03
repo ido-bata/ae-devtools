@@ -1,0 +1,197 @@
+{
+  "schema": "ae-devtools.workspace/v1",
+  "action": "switchTo",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T21:24:23.382Z",
+  "status": "ok",
+  "result": {
+    "requested": "デフォルト",
+    "before": {
+      "pid": 48079,
+      "identity": {
+        "status": "resolved",
+        "target": {
+          "pid": 48079,
+          "workspace": {
+            "name": "すべてのパネル",
+            "persisted": false
+          },
+          "resolvedAt": "2026-12-01T21:24:22.354Z"
+        },
+        "item": {
+          "title": "すべてのパネル",
+          "path": [
+            10,
+            1,
+            1
+          ],
+          "enabled": true,
+          "check": "checked",
+          "persisted": false
+        }
+      },
+      "menu": {
+        "available": true,
+        "reason": null,
+        "truncated": false
+      },
+      "panels": [
+        {
+          "kind": "window",
+          "title": "名称未設定プロジェクト",
+          "role": "AXLayoutArea",
+          "subrole": "AXDialog",
+          "frame": {
+            "x": 80,
+            "y": 60,
+            "width": 700,
+            "height": 500
+          },
+          "attribution": "owned"
+        }
+      ],
+      "failures": [],
+      "xml": {
+        "status": "observed",
+        "reason": null,
+        "snapshot": {
+          "preferencesDir": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0",
+          "layout": "darwin-library-preferences",
+          "versionDir": "27.0",
+          "files": [],
+          "missingStores": [
+            {
+              "kind": "modified",
+              "expectedPath": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0/ModifiedWorkspaces"
+            },
+            {
+              "kind": "original",
+              "expectedPath": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0/OriginalUserWorkspaces"
+            }
+          ]
+        }
+      },
+      "observedAt": "2026-12-01T21:24:22.062Z"
+    },
+    "after": {
+      "pid": 48079,
+      "identity": {
+        "status": "resolved",
+        "target": {
+          "pid": 48079,
+          "workspace": {
+            "name": "デフォルト",
+            "persisted": false
+          },
+          "resolvedAt": "2026-12-01T21:24:23.285Z"
+        },
+        "item": {
+          "title": "デフォルト",
+          "path": [
+            10,
+            1,
+            7
+          ],
+          "enabled": true,
+          "check": "checked",
+          "persisted": false
+        }
+      },
+      "menu": {
+        "available": true,
+        "reason": null,
+        "truncated": false
+      },
+      "panels": [
+        {
+          "kind": "window",
+          "title": "",
+          "role": "AXLayoutArea",
+          "subrole": "AXFloatingWindow",
+          "frame": {
+            "x": 698,
+            "y": 720,
+            "width": 250,
+            "height": 600
+          },
+          "attribution": "owned"
+        },
+        {
+          "kind": "window",
+          "title": "名称未設定プロジェクト",
+          "role": "AXLayoutArea",
+          "subrole": "AXDialog",
+          "frame": {
+            "x": 80,
+            "y": 60,
+            "width": 700,
+            "height": 500
+          },
+          "attribution": "owned"
+        }
+      ],
+      "failures": [],
+      "xml": {
+        "status": "observed",
+        "reason": null,
+        "snapshot": {
+          "preferencesDir": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0",
+          "layout": "darwin-library-preferences",
+          "versionDir": "27.0",
+          "files": [],
+          "missingStores": [
+            {
+              "kind": "modified",
+              "expectedPath": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0/ModifiedWorkspaces"
+            },
+            {
+              "kind": "original",
+              "expectedPath": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0/OriginalUserWorkspaces"
+            }
+          ]
+        }
+      },
+      "observedAt": "2026-12-01T21:24:23.084Z"
+    },
+    "activeAfter": {
+      "status": "resolved",
+      "target": {
+        "pid": 48079,
+        "workspace": {
+          "name": "デフォルト",
+          "persisted": false
+        },
+        "resolvedAt": "2026-12-01T21:24:23.285Z"
+      },
+      "item": {
+        "title": "デフォルト",
+        "path": [
+          10,
+          1,
+          7
+        ],
+        "enabled": true,
+        "check": "checked",
+        "persisted": false
+      }
+    },
+    "checkConfirmed": true,
+    "framesChanged": true,
+    "xmlChanged": [],
+    "invokedAt": "2026-12-01T21:24:22.679Z",
+    "verifiedAt": "2026-12-01T21:24:23.382Z"
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

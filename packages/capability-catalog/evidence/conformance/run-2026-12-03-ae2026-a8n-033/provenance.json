@@ -1,0 +1,51 @@
+{
+ "schema": "ae-devtools.conformance-provenance/v1",
+ "recordedAt": "2026-12-03T14:40:00.000Z",
+ "git": {
+  "head": "40ee504bf2375d5d49a45ed804d8a3562db391e0",
+  "dirty": false,
+  "note": "lanes executed at 40ee504bf2375d5d49a45ed804d8a3562db391e0 on release-0-9-0 (v0.9.0 release candidate, PR #464 head / freeze SHA); the worktree was clean during all lanes \u2014 evidence artifacts were staged under /tmp/run-033 and copied into this directory only after every lane completed. sourceDirty:false in cli-project-open.json and session-a8n-jsx.json git blocks for the same reason."
+ },
+ "aeA8n": {
+  "name": "@ido-bata/ae-a8n",
+  "version": "0.7.0",
+  "distTag": "pinned-dependency",
+  "distTagsAtRun": {
+   "latest": "0.7.0",
+   "next": "0.6.0"
+  },
+  "tarball": "https://registry.npmjs.org/@ido-bata/ae-a8n/-/ae-a8n-0.7.0.tgz",
+  "fileCount": 514
+ },
+ "aeDevtools": {
+  "package": "ae-devtools-cli",
+  "sourceSha": "40ee504bf2375d5d49a45ed804d8a3562db391e0",
+  "invocation": "node conformance/real-run.mjs + node conformance/mcp-real-run.mjs + node devtools-cli/cli.mjs (execute project.open/doctor)"
+ },
+ "host": {
+  "installDir": "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app",
+  "aeVersion": "26.5.3x9",
+  "aeBuild": "9",
+  "os": "macOS 27.2.1",
+  "arch": "arm64",
+  "node": "v24.22.1"
+ },
+ "fixtures": {
+  "primary": "Conformance-Disposable.aep",
+  "mcp": "Conformance-MCP-Disposable.aep",
+  "note": "both created fresh inside owned sessions via project.new + project.save"
+ },
+ "artifactHashes": {
+  "Conformance-Disposable.aep": "78a27968adecd8ed6e54b83cfb193161aa6f7b7ffe00c8c154bca3bb24951319",
+  "Conformance-MCP-Disposable.aep": "385a979240acb36d611f59fb0f571238748c189b6842c00b4dee803f701e05be",
+  "a8n-host-ext.js": "c5712afb72bf9d216b1f46bac0f8336f12a633137a90afcfc51f4dc68af32f43",
+  "ae-a8n-0.7.0.tgz": "e26bb07da57d11b2e0e974f09347867e875a578cf3eca1ff2fb53f4a3fec9f5b",
+  "cli-doctor.json": "4184eadbd224b879fdd1ec3ecd6eb3b486b73a88bdb9b2da88d0e8a16041284c",
+  "cli-project-open.json": "33b6d09b9ba453ad8d53d92056fcd7c168789e7636b7db0cbb9acdeaead582a8",
+  "harness-mcp-real-run.mjs": "3422d44f83d5eac66be5f1f3a16ca0df24fb57a6236791d9ea710f55fef8441e",
+  "harness-real-run.mjs": "2f02ffd3bd01791c880b45f543e2f97d82e5d6a30b0c2684e980e429980dd00d",
+  "mcp-stdio.jsonl": "87f72be1a30cb408689c2a3337987531622be5e72ce1f98c8bdd120c0d105902",
+  "session-a8n-jsx.json": "d94ffd3cbcec86aa1aebea674f540e0e6e8b802620cdefe9353992cfa76eed51",
+  "trace.jsonl": "fb242d4f0319b09d2f3572ddb33b385e0a6ba427b63ec02d76d5654e7ecf4153"
+ }
+}

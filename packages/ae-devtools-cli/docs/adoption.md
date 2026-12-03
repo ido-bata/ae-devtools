@@ -45,11 +45,15 @@ ae-a8n#102。#103 extension prelude / #105 LaunchServices 修正を祖先に持�
 | `ae-devtools execute <op> --session fake --consent grant` | fake session で dispatch | 不要（fake evidence） |
 | `ae-devtools execute <op> --session a8n --consent grant` | owned AE session で dispatch | 必要 |
 | `ae-devtools verify` | 実行後 read-back | session に依存 |
+| `ae-devtools panel <action> --locator <json> [--size <json>] --consent grant` | ae-a8n GUI panel surface（identify/measure/resize/restore/capture/capabilities）。registry dispatch ではなく session の ae-a8n host に直接到達。ae-a8n ≥0.7.0 が必要（Issue #436） | session に依存（fake は `unavailable` を正直に返す） |
+| `ae-devtools input <action> [--locator json] [--args json] --consent grant` | ae-a8n OS-input surface（capabilities/identify/imeModeQuery/clipboardRead/compositionObserve + gated mutations: press/type*/click/drag/scroll/hover 等）。registry dispatch ではなく session の ae-a8n host に直接到達。mutation の verdict は host の InputAuditRecord が verbatim で返る（refusal は evidence であり例外ではない）。inputMutationGate/focus proof/cleanup は host-side で bypass しない。ae-a8n ≥0.7.0 が必要（Issue #437） | session に依存（fake は `unavailable` を正直に返す） |
+| `ae-devtools evidence <action> [--request-id id] [--refs json] [--scope json] [--options json] [--id seg] --consent grant` | ae-a8n GUI-evidence surface（document/refs/setRefs/artifacts/join/discover/recordStart/recordStop/recordActive/capabilities）。registry dispatch ではなく session の ae-a8n host に直接到達。`recordStart` の §5.7 authorization grant は `--options` 経由で verbatim 転送（この surface は consent を mint しない）。ae-a8n ≥0.7.0 が必要（Issue #439） | session に依存（fake は `unavailable` を正直に返す） |
+| `ae-devtools workspace <action> [--name <ws>] [--request json] [--expected json] --consent grant` | ae-a8n workspace surface（observe/listWorkspaces/switchTo/arrange/verifyRestore/capabilities）。registry dispatch ではなく session の ae-a8n host に直接到達。`switchTo` は cleared menu-invoke class で許可、`arrange` は drag vehicle 未実装で `unsupported` を正直に返す。ae-a8n ≥0.7.0 が必要（Issue #438） | session に依存（fake は `unavailable` を正直に返す） |
 | `jsx-toolchain check <file\|dir>` | tsc --noEmit + AE ambient 型 | 不要 |
 | `jsx-toolchain lint <file>` | ES3 非互換構文 lint | 不要 |
 | `jsx-toolchain build-project <entry> -o dist` | TS→ES3 JSX + sourcemap | 不要 |
 | `jsx-toolchain resolve <outdir> <line> <col>` | JSX位置→TS位置 | 不要 |
-| `ae-devtools-mcp`（MCP stdio server） | `ae_discover` / `ae_inspect` / `ae_execute` / `ae_verify` を MCP tool として公開 | fake session は不要 |
+| `ae-devtools-mcp`（MCP stdio server） | `ae_discover` / `ae_inspect` / `ae_execute` / `ae_verify` / `ae_session` / `ae_supervision` / `ae_panel` / `ae_workspace` / `ae_evidence` / `ae_input` を MCP tool として公開 | fake session は不要 |
 | `ae-devtools-recover evidence --since <ISO> --out <dir>` | crash evidence（`.ips` / Sentry envelope）収集 + 相関付け | 不要（read-only） |
 | `ae-devtools-recover observe/recover/verify-exit` | GUI 観測・timeout recovery・exit 検証 | 必要 + ae-a8n #109/#111 build |
 | `ae-devtools-cep scaffold <args>` | CEP extension プロジェクト scaffold 生成 | 不要 |

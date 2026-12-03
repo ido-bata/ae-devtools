@@ -1,0 +1,87 @@
+{
+  "schema": "ae-devtools.workspace/v1",
+  "action": "observe",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T21:23:45.305Z",
+  "status": "ok",
+  "result": {
+    "pid": 35664,
+    "identity": {
+      "status": "resolved",
+      "target": {
+        "pid": 35664,
+        "workspace": {
+          "name": "すべてのパネル",
+          "persisted": false
+        },
+        "resolvedAt": "2026-12-01T21:23:45.223Z"
+      },
+      "item": {
+        "title": "すべてのパネル",
+        "path": [
+          10,
+          1,
+          1
+        ],
+        "enabled": true,
+        "check": "checked",
+        "persisted": false
+      }
+    },
+    "menu": {
+      "available": true,
+      "reason": null,
+      "truncated": false
+    },
+    "panels": [
+      {
+        "kind": "window",
+        "title": "名称未設定プロジェクト",
+        "role": "AXLayoutArea",
+        "subrole": "AXDialog",
+        "frame": {
+          "x": 80,
+          "y": 60,
+          "width": 700,
+          "height": 500
+        },
+        "attribution": "owned"
+      }
+    ],
+    "failures": [],
+    "xml": {
+      "status": "observed",
+      "reason": null,
+      "snapshot": {
+        "preferencesDir": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0",
+        "layout": "darwin-library-preferences",
+        "versionDir": "27.0",
+        "files": [],
+        "missingStores": [
+          {
+            "kind": "modified",
+            "expectedPath": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0/ModifiedWorkspaces"
+          },
+          {
+            "kind": "original",
+            "expectedPath": "/Users/rebui/Library/Preferences/Adobe/After Effects/27.0/OriginalUserWorkspaces"
+          }
+        ]
+      }
+    },
+    "observedAt": "2026-12-01T21:23:44.932Z"
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

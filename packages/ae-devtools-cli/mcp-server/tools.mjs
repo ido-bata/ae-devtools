@@ -1,5 +1,6 @@
 /**
- * tools.mjs — the four dev-loop MCP tools (Issue #20, CAP051 slice).
+ * tools.mjs — the dev-loop MCP tools (Issue #20, CAP051 slice;
+ * ae_panel added for Issue #436 / ae-a8n#343).
  *
  * Thin wrappers over ../dev-loop/devloop.mjs — the ONLY
  * dispatch path is runOperation() underneath execute()/verify(). This
@@ -35,8 +36,13 @@ import {
   awaitSupervisionPhaseForDir,
   guardedSupervisionSnapshot,
   attachedTargetGuardVerdict,
+  attachedGuiObservation,
 } from "../dev-loop/supervision.mjs";
-import { sessionDirFor } from "../a8n-transport/supervision.mjs";
+import { sessionDirFor, aeA8nModuleFor } from "../a8n-transport/supervision.mjs";
+import { panelAct, validatePanelArgs, PANEL_ACTIONS, PANEL_SCHEMA } from "../dev-loop/gui-panel.mjs";
+import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS, WORKSPACE_SCHEMA } from "../dev-loop/gui-workspace.mjs";
+import { evidenceAct, validateEvidenceArgs, EVIDENCE_ACTIONS, EVIDENCE_SCHEMA } from "../dev-loop/gui-evidence.mjs";
+import { inputAct, validateInputArgs, INPUT_ACTIONS, INPUT_SCHEMA } from "../dev-loop/gui-input.mjs";
 
 export const MCP_SCHEMA = "ae-devtools.mcp/v1";
 
@@ -107,7 +113,7 @@ export const TOOLS = [
   {
     name: "ae_supervision",
     description:
-      "Read the ae-a8n GUI-supervision status for a session (ae-a8n.supervision/v1 durable report): phase, observation health, pending requests, and the structured needs-human request (blocking dialog, reason, options, required action, resume path) when a human must act. Read-only — never opens a session, never dispatches, never probes the GUI. Pass sessionRoot to read a specific ae-a8n session dir; otherwise the already-open session's supervision state is reported. monitor-lost/degraded/unavailable health is reported verbatim, never as healthy.",
+      "Read the ae-a8n GUI-supervision status for a session (ae-a8n.supervision/v1 durable report): phase, observation health, pending requests, the structured needs-human request (blocking dialog, reason, options, required action, resume path) when a human must act, plus the upstream machine-readable nextActions/stateFile when the resolved ae-a8n build provides them. Read-only — never opens a session, never dispatches, never probes the GUI. Pass sessionRoot to read a specific ae-a8n session dir; otherwise the already-open session's supervision state is reported. monitor-lost/degraded/unavailable health is reported verbatim, never as healthy.",
     inputSchema: {
       ...OBJECT,
       properties: {
@@ -115,6 +121,89 @@ export const TOOLS = [
         waitMs: { type: "number", description: "Optional bounded wait (ms) for the phase to reach waitPhases; also capped by the phase deadline. 0/absent = single read." },
         waitPhases: { type: "array", items: { ...STRING }, description: "Phases to wait for when waitMs is set (default: blocked/recovering/needs-human/quarantined)" },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ae_panel",
+    description:
+      "Operate the ae-a8n GUI panel surface (ae.panel / ae.panelCapabilities) — identify, measure, resize, restore, capture panels by PanelLocator {title,titleMatch,role,subrole,windowNumber}, plus 'capabilities' for per-capability support. This is NOT a registry op: it never crosses runOperation/ExtendScript; ae-a8n's own panelMutationGate and UNKNOWN-hold rules apply on the host side. Requires consent:\"grant\" for every action — even read-only actions lazily open the session (which can launch AE). resize/restore additionally pass through ae-a8n's mutation gate. Returns ae-devtools.panel/v1 with status ok/unavailable/unsupported/refused/error and nextActions — PanelError codes and A8N-UNK-001 pass through verbatim; UNKNOWN outcomes are never retried.",
+    inputSchema: {
+      ...OBJECT,
+      properties: {
+        action: { ...STRING, description: "capabilities | identify | measure | resize | restore | capture", enum: [...PANEL_ACTIONS] },
+        locator: {
+          ...OBJECT,
+          description: "PanelLocator for identify/measure/resize/restore/capture — at least one of title/titleMatch/role/subrole/windowNumber",
+        },
+        size: { ...OBJECT, description: "resize only: {width, height} in points" },
+        consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
+      },
+      required: ["action", "consent"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ae_workspace",
+    description:
+      "Operate the ae-a8n workspace surface (ae.workspace / ae.workspaceCapabilities) — capabilities, observe, listWorkspaces, switchTo(name), arrange(request), verifyRestore(expected). NOT a registry op: never crosses runOperation/ExtendScript; ae-a8n's workspaceMutationGate and UNKNOWN-hold rules apply host-side (switchTo permitted on the cleared menu-invoke class; arrange refuses unsupported until the drag vehicle lands). Requires consent:\"grant\" for every action — even read-only actions lazily open the session (which can launch AE). Returns ae-devtools.workspace/v1 with status ok/unavailable/unsupported/refused/error and nextActions — WorkspaceError codes and A8N-UNK-001 pass through verbatim; UNKNOWN outcomes are never retried.",
+    inputSchema: {
+      ...OBJECT,
+      properties: {
+        action: { ...STRING, description: "capabilities | observe | listWorkspaces | switchTo | arrange | verifyRestore", enum: [...WORKSPACE_ACTIONS] },
+        name: { ...STRING, description: "switchTo only: workspace name from listWorkspaces" },
+        request: { ...OBJECT, description: "arrange only: arrange request object per ae-a8n contract" },
+        expected: { ...OBJECT, description: "verifyRestore only: expected state object (a prior observe() result)" },
+        consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
+      },
+      required: ["action", "consent"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ae_evidence",
+    description:
+      "Operate the ae-a8n GUI-evidence surface (ae.evidence / ae.record) — capabilities, document, refs, setRefs(refs), artifacts, join(requestId), discover, recordStart(scope,options), recordStop(id), recordActive. NOT a registry op: never crosses runOperation/ExtendScript; ae-a8n's §5.7 recording-authorization gate applies host-side — recordStart forwards options.authorization VERBATIM (devtools never mints or widens consent). Requires consent:\"grant\" for every action — even read-only actions lazily open the session (which can launch AE). Returns ae-devtools.evidence/v1 with status ok/unavailable/unsupported/refused/error and nextActions — RecordingError codes (incl. unauthorized) and A8N-UNK-001 pass through verbatim; UNKNOWN outcomes are never retried.",
+    inputSchema: {
+      ...OBJECT,
+      properties: {
+        action: { ...STRING, description: "capabilities | document | refs | setRefs | artifacts | join | discover | recordStart | recordStop | recordActive", enum: [...EVIDENCE_ACTIONS] },
+        requestId: { ...STRING, description: "join only: the evidence envelope requestId (operations[] row / artifact operationIds)" },
+        refs: { ...OBJECT, description: "setRefs only: {testId?, runId?, suite?} — caller-supplied consumer identities, echoed verbatim" },
+        scope: {
+          ...OBJECT,
+          description: "recordStart only: CaptureScope — {kind:'display'} | {kind:'session',sessionKind} | {kind:'window',window:<PanelTarget from ae_panel identify>} | {kind:'region',frame:{x,y,width,height},parent?}",
+        },
+        options: {
+          ...OBJECT,
+          description: "recordStart only: RecordStartOptions — {maxDurationMs?, fps?, exclude?, authorization?}; authorization is the §5.7 grant {scopes:[...], sessionKinds:[...], grantedBy} passed through verbatim",
+        },
+        id: { ...STRING, description: "recordStop only: segment id from recordStart/recordActive" },
+        consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
+      },
+      required: ["action", "consent"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "ae_input",
+    description:
+      "Operate the ae-a8n OS-input surface (ae.inputCapabilities / ae.input(locator)) — capabilities, identify, imeModeQuery, clipboardRead, compositionObserve, focus, press, keyDown, keyUp, typeSequential, typeDirect, selectAll, replace, deleteBackward, deleteForward, clipboardWrite, imeModeSelect, click, drag, scroll, hover. NOT a registry op: never crosses runOperation/ExtendScript; ae-a8n's inputMutationGate, GUI lease, three-step focus proof and §5.5 cleanup apply host-side — mutations return the InputAuditRecord verdict verbatim (a refusal is evidence, not an exception). Requires consent:\"grant\" for every action — even read-only actions lazily open the session (which can launch AE). Returns ae-devtools.input/v1 with status ok/unavailable/unsupported/refused/error and nextActions — InputError codes (incl. blocked-foreign-focus/focus-lost) and A8N-UNK-001 pass through verbatim; UNKNOWN outcomes are never retried.",
+    inputSchema: {
+      ...OBJECT,
+      properties: {
+        action: { ...STRING, description: "capabilities | identify | imeModeQuery | clipboardRead | compositionObserve | focus | press | keyDown | keyUp | typeSequential | typeDirect | selectAll | replace | deleteBackward | deleteForward | clipboardWrite | imeModeSelect | click | drag | scroll | hover", enum: [...INPUT_ACTIONS] },
+        locator: {
+          ...OBJECT,
+          description: "PanelLocator naming the input surface — same vocabulary as ae_panel identify (title/titleMatch/role/subrole/windowNumber). Required for every action except capabilities",
+        },
+        args: {
+          ...OBJECT,
+          description: "Per-action arguments: press/keyDown/keyUp {key,modifiers?,times?}; typeSequential/typeDirect/clipboardWrite {text}; replace {text,entry?}; deleteBackward/deleteForward {count?}; imeModeSelect {mode}; click {x?,y?,button?}; drag {from:{x,y},to:{x,y}}; scroll/hover/compositionObserve options object",
+        },
+        consent: { ...STRING, description: 'Must be exactly "grant" to permit dispatch', enum: ["grant"] },
+      },
+      required: ["action", "consent"],
       additionalProperties: false,
     },
   },
@@ -300,12 +389,18 @@ export async function callTool(name, args = {}, ctx = {}) {
         event: isUnknownOutcome(result) ? "timeout" : "resolved",
       });
       const diagnostics = await failureDiagnostics({ result, session, requestId });
+      // Attached-session GUI observation (Issue #454): the durable
+      // supervision contract cannot see the attached host's windows —
+      // ae.guiState() is the read-only census. Annotation only, never a
+      // dispatch gate; null for non-attached/no-guiState sessions.
+      const guiObservation = await attachedGuiObservation(session);
       return toolResult({
         schema: MCP_SCHEMA,
         session: sessionBlock(session),
         outcome: normalizedOutcome(result),
         result,
         ...(diagnostics !== null ? { diagnostics } : {}),
+        ...(guiObservation !== null ? { guiObservation } : {}),
       }, isBadOutcome(result));
     }
     case "ae_verify": {
@@ -335,12 +430,14 @@ export async function callTool(name, args = {}, ctx = {}) {
         event: isUnknownOutcome(result) ? "timeout" : "resolved",
       });
       const diagnostics = await failureDiagnostics({ result, session, requestId });
+      const guiObservation = await attachedGuiObservation(session);
       return toolResult({
         schema: MCP_SCHEMA,
         session: sessionBlock(session),
         outcome: normalizedOutcome(result),
         result,
         ...(diagnostics !== null ? { diagnostics } : {}),
+        ...(guiObservation !== null ? { guiObservation } : {}),
       }, isBadOutcome(result));
     }
     case "ae_session": {
@@ -383,6 +480,18 @@ export async function callTool(name, args = {}, ctx = {}) {
       const phases = Array.isArray(args.waitPhases)
         ? args.waitPhases.filter((p) => typeof p === "string" && p.length > 0)
         : null;
+      // Issue #433: the durable-state decode delegates to the resolved
+      // ae-a8n build's supervisionReport — the ONLY implementation since
+      // the ADR-0018 removal release (Issue #434). Session-bound reads
+      // use the module the session itself resolved (it may differ from
+      // the npm pin under --ae-a8n-root); dir-addressed reads resolve
+      // lazily through the server — never opening a session — and a
+      // missing/failed resolution yields an honest unavailable report.
+      const supMod = (openSession !== null && explicitRoot === null
+        ? aeA8nModuleFor(openSession)
+        : null) ?? (typeof ctx.resolveSupervisionModule === "function"
+        ? await ctx.resolveSupervisionModule()
+        : null);
       let snapshot = null;
       let wait = null;
       if (dir !== null) {
@@ -407,6 +516,7 @@ export async function callTool(name, args = {}, ctx = {}) {
           const outcome = await awaitSupervisionPhaseForDir(dir, {
             timeoutMs: waitMs,
             phases: phases !== null && phases.length > 0 ? phases : undefined,
+            aeA8n: supMod,
           });
           const after = await guardCheck();
           snapshot = after.ok ? outcome.snapshot : {
@@ -422,7 +532,7 @@ export async function callTool(name, args = {}, ctx = {}) {
           // report is only served for a proven attached target.
           snapshot = await guardedSupervisionSnapshot(openSession);
         } else {
-          snapshot = supervisionSnapshotForDir(dir);
+          snapshot = supervisionSnapshotForDir(dir, { aeA8n: supMod });
         }
       }
       return toolResult({
@@ -440,6 +550,115 @@ export async function callTool(name, args = {}, ctx = {}) {
         },
         ...(wait !== null ? { wait } : {}),
       });
+    }
+    case "ae_panel": {
+      if (args.consent !== "grant") {
+        return toolResult(consentRefusal(`ae_panel('${args.action ?? "?"}')`, args.consent), true);
+      }
+      // Validate action input BEFORE getSession — a malformed locator
+      // must never open/launch a session just to discover a usage error.
+      let validated;
+      try {
+        validated = validatePanelArgs(typeof args.action === "string" ? args.action : "", {
+          locator: args.locator,
+          size: args.size,
+        });
+      } catch (error) {
+        return toolResult({ schema: MCP_SCHEMA, error: String(error?.message ?? error) }, true);
+      }
+      const session = await ctx.getSession();
+      const payload = await panelAct(session, {
+        action: args.action,
+        locator: validated.locator,
+        size: validated.size,
+      });
+      return toolResult({
+        schema: MCP_SCHEMA,
+        session: sessionBlock(session),
+        panel: { schema: PANEL_SCHEMA, ...payload },
+      }, payload.status !== "ok");
+    }
+    case "ae_workspace": {
+      if (args.consent !== "grant") {
+        return toolResult(consentRefusal(`ae_workspace('${args.action ?? "?"}')`, args.consent), true);
+      }
+      // Validate action input BEFORE getSession — malformed args must
+      // never open/launch a session just to discover a usage error.
+      let validated;
+      try {
+        validated = validateWorkspaceArgs(typeof args.action === "string" ? args.action : "", {
+          name: args.name,
+          request: args.request,
+          expected: args.expected,
+        });
+      } catch (error) {
+        return toolResult({ schema: MCP_SCHEMA, error: String(error?.message ?? error) }, true);
+      }
+      const session = await ctx.getSession();
+      const payload = await workspaceAct(session, {
+        action: args.action,
+        ...validated,
+      });
+      return toolResult({
+        schema: MCP_SCHEMA,
+        session: sessionBlock(session),
+        workspace: { schema: WORKSPACE_SCHEMA, ...payload },
+      }, payload.status !== "ok");
+    }
+    case "ae_evidence": {
+      if (args.consent !== "grant") {
+        return toolResult(consentRefusal(`ae_evidence('${args.action ?? "?"}')`, args.consent), true);
+      }
+      // Validate action input BEFORE getSession — malformed args must
+      // never open/launch a session just to discover a usage error.
+      let validated;
+      try {
+        validated = validateEvidenceArgs(typeof args.action === "string" ? args.action : "", {
+          requestId: args.requestId,
+          refs: args.refs,
+          scope: args.scope,
+          options: args.options,
+          id: args.id,
+        });
+      } catch (error) {
+        return toolResult({ schema: MCP_SCHEMA, error: String(error?.message ?? error) }, true);
+      }
+      const session = await ctx.getSession();
+      const payload = await evidenceAct(session, {
+        action: args.action,
+        ...validated,
+      });
+      return toolResult({
+        schema: MCP_SCHEMA,
+        session: sessionBlock(session),
+        evidence: { schema: EVIDENCE_SCHEMA, ...payload },
+      }, payload.status !== "ok");
+    }
+    case "ae_input": {
+      if (args.consent !== "grant") {
+        return toolResult(consentRefusal(`ae_input('${args.action ?? "?"}')`, args.consent), true);
+      }
+      // Validate action input BEFORE getSession — malformed args must
+      // never open/launch a session just to discover a usage error.
+      let validated;
+      try {
+        validated = validateInputArgs(typeof args.action === "string" ? args.action : "", {
+          locator: args.locator,
+          args: args.args,
+        });
+      } catch (error) {
+        return toolResult({ schema: MCP_SCHEMA, error: String(error?.message ?? error) }, true);
+      }
+      const session = await ctx.getSession();
+      const payload = await inputAct(session, {
+        action: args.action,
+        ...validated,
+      });
+      return toolResult({
+        schema: MCP_SCHEMA,
+        session: sessionBlock(session),
+        input: { schema: INPUT_SCHEMA, ...payload },
+      }, payload.status !== "ok");
     }
     default:
       return toolResult({ schema: MCP_SCHEMA, error: `unhandled tool '${name}'` }, true);

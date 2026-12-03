@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   beginRun, markSession, endRun, listRuns, reapRun, noteSessionProcess,
-  attachEvidence, pidAlive, processStartStampSync, ATTESTATION_SOURCE,
+  attachEvidence, pidAlive, pidLiveness, livenessValue, processStartStampSync, ATTESTATION_SOURCE,
 } from "../session-guard.mjs";
 import { failureOutcome, isFailureResult, normalizedOutcome, isUnknownOutcome } from "../../dev-loop/outcomes.mjs";
 import { parseArgs, arg as argvArg, hasFlag } from "../argv.mjs";
@@ -24,6 +24,11 @@ import {
   withTimeout,
 } from "../real-run-kit.mjs";
 import { consentScopeFor } from "../../trusted-execution/permissions.mjs";
+import { supervisionSnapshotForDir } from "../../dev-loop/supervision.mjs";
+import { callTool } from "../../mcp-server/tools.mjs";
+import { createController } from "../../vscode-extension/controller.mjs";
+import { openFakeSession } from "../fake-session.mjs";
+import { supervisionReport as upstreamSupervisionReport } from "@ido-bata/ae-a8n";
 import { t, at, finish } from "../../scripts/testkit.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -463,6 +468,144 @@ await at("guard: single AE candidate that is NOT the attested pid is never quit"
     assert.equal(v.verdict, "REFUSED");
     assert.equal(v.reason, "PID_NOT_ATTESTED");
     assert.equal(v.attestedPid, 4242);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---- liveness tri-state contract (Issue #423) ----
+// reap requires PROOF of runner death (ESRCH). "unknown" — unexpected
+// errno, unreadable start stamp, invalid pid — must refuse BEFORE any
+// process scan or osascript, and must leave the marker in place.
+
+async function attestedResidueMarker(dir) {
+  const { runId } = await beginRun({ dir, sessionKind: "a8n" });
+  markSession(dir, runId, {
+    kind: "a8n", ownership: { kind: "owned", evidence: "t" },
+    installDir: "/Applications/Adobe After Effects 2027",
+    appPath: "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app",
+  });
+  endRun(dir, runId, "close-failed");
+  noteSessionProcess(dir, runId, {
+    aePid: 4242,
+    aePidStartStamp: "stamp-ae",
+    guiSession: { uid: 501, asid: 42 },
+    attestation: {
+      source: ATTESTATION_SOURCE,
+      ownershipKind: "owned",
+      ownershipEvidence: "probe answered in owned session",
+    },
+  });
+  // Pin the runner start stamp so stamp-probe behavior is deterministic
+  // regardless of whether the test host's `ps` succeeds inside beginRun.
+  const mf = join(dir, `${runId}.json`);
+  const m = JSON.parse(readFileSync(mf, "utf8"));
+  m.pidStartStamp = "stamp-runner";
+  writeFileSync(mf, JSON.stringify(m));
+  return runId;
+}
+
+t("guard: reap refuses RUNNER_LIVENESS_UNKNOWN on unexpected probe errno — no scan, no quit, marker kept", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "guard-test-"));
+  try {
+    const runId = await attestedResidueMarker(dir);
+    const errno = (code) => (pid) => { const e = new Error("x"); e.code = code; throw e; };
+    let execCalls = 0;
+    const exec = async () => { execCalls += 1; return { stdout: "" }; };
+    for (const kill of [errno("EINVAL"), () => { throw new Error("no code"); }]) {
+      const v = await reapRun(runId, { dir, confirm: true, aliveFn: kill, exec });
+      assert.equal(v.verdict, "REFUSED");
+      assert.equal(v.reason, "RUNNER_LIVENESS_UNKNOWN");
+      assert.equal(v.pid, process.pid);
+    }
+    assert.equal(execCalls, 0, "reap must not scan or quit when runner liveness is unknown");
+    assert.ok(existsSync(join(dir, `${runId}.json`)), "marker must be retained on refusal");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+t("guard: reap refuses when runner is alive but start stamp unreadable — unknown, not reuse", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "guard-test-"));
+  try {
+    const runId = await attestedResidueMarker(dir);
+    // Runner pid alive; recorded stamp exists; ps cannot read it →
+    // identity unproven → refuse (previously this stayed RUNNER_ALIVE;
+    // now it is explicitly UNKNOWN and still refuses).
+    const v = await reapRun(runId, {
+      dir, confirm: true,
+      aliveFn: () => "alive",
+      stampFn: async () => null,
+      exec: async () => { throw new Error("must not exec"); },
+    });
+    assert.equal(v.verdict, "REFUSED");
+    assert.equal(v.reason, "RUNNER_LIVENESS_UNKNOWN");
+    assert.ok(existsSync(join(dir, `${runId}.json`)));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+t("guard: reap refuses ATTESTED_PID_LIVENESS_UNKNOWN instead of declaring CLEAN", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "guard-test-"));
+  try {
+    const runId = await attestedResidueMarker(dir);
+    // Runner proven dead (ESRCH); no AE candidates under the install;
+    // the attested aePid's own liveness probe errors unexpectedly.
+    const v = await reapRun(runId, {
+      dir, confirm: true,
+      aliveFn: (pid) => (pid === 4242
+        ? (() => { const e = new Error("x"); e.code = "EINVAL"; throw e; })()
+        : "dead"),
+      exec: async (cmd, args) => {
+        if (cmd === "ps" && args[0] === "-axo") return { stdout: "" };
+        return { stdout: "" };
+      },
+    });
+    assert.equal(v.verdict, "REFUSED");
+    assert.equal(v.reason, "ATTESTED_PID_LIVENESS_UNKNOWN");
+    assert.equal(v.attestedPid, 4242);
+    assert.ok(existsSync(join(dir, `${runId}.json`)), "marker must NOT be closed on unknown");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+t("guard: reap refuses PID_IDENTITY_UNKNOWN when attested stamp is unreadable", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "guard-test-"));
+  try {
+    const runId = await attestedResidueMarker(dir);
+    const exec = async (cmd, args) => {
+      if (cmd === "ps" && args[0] === "-axo") {
+        return { stdout: "  4242 /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects\n" };
+      }
+      return { stdout: "" };
+    };
+    const v = await reapRun(runId, {
+      dir, confirm: true,
+      aliveFn: () => "dead",
+      stampFn: async () => null, // ps cannot read the live candidate's stamp
+      exec,
+    });
+    assert.equal(v.verdict, "REFUSED");
+    assert.equal(v.reason, "PID_IDENTITY_UNKNOWN");
+    assert.ok(existsSync(join(dir, `${runId}.json`)));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+t("guard: listRuns reports RUNNER_LIVENESS_UNKNOWN and not reapable", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "guard-test-"));
+  try {
+    await attestedResidueMarker(dir);
+    const errno = (pid) => { const e = new Error("x"); e.code = "EINVAL"; throw e; };
+    const runs = await listRuns({ dir, aliveFn: errno, stampFn: async () => null });
+    assert.equal(runs.length, 1);
+    assert.equal(runs[0].runnerLiveness, "unknown");
+    assert.equal(runs[0].runnerAlive, false);
+    assert.equal(runs[0].reapable, false);
+    assert.equal(runs[0].reapBlockReason, "RUNNER_LIVENESS_UNKNOWN");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -957,23 +1100,49 @@ await at("guard: reap passes the quit target via osascript argv, never interpola
   }
 });
 
-// ---- pidAlive canonical semantics (Issue #253 item 2) ----
-// The guard and the recovery orchestrator share this probe; the pinned
-// rule is "alive only on kill-success or EPERM" — stricter than
-// ae-a8n's ESRCH-only defaultPidAlive. A non-ESRCH kill error must NOT
-// count as alive: unproven liveness is the unsafe direction for
-// quit/recovery authorization.
+// ---- pidLiveness canonical semantics (Issues #253 item 2, #423) ----
+// The guard and the recovery orchestrator share this probe. alive/dead/
+// unknown are three DISTINCT states: "alive" only on kill-success or
+// EPERM, "dead" ONLY on ESRCH, and EVERY other outcome — unexpected
+// errno, a thrown non-errno, an invalid pid — is "unknown". Paths that
+// require death proof (reap, verify-exit) must refuse on "unknown";
+// paths that require alive proof (authorizeRecovery) must refuse on
+// anything but "alive". pidAlive remains the boolean "proven alive"
+// view for alive-only consumers.
 
-t("guard: pidAlive — success and EPERM alive, ESRCH/other errors dead", () => {
+t("guard: pidLiveness — success/EPERM alive, ESRCH dead, everything else unknown", () => {
+  const errno = (code) => () => { const e = new Error("x"); e.code = code; throw e; };
+  assert.equal(pidLiveness(1234, () => {}), "alive");
+  assert.equal(pidLiveness(1234, errno("EPERM")), "alive");
+  assert.equal(pidLiveness(1234, errno("ESRCH")), "dead");
+  assert.equal(pidLiveness(1234, errno("EINVAL")), "unknown");
+  assert.equal(pidLiveness(1234, () => { throw new Error("no code"); }), "unknown");
+  assert.equal(pidLiveness(0, () => {}), "unknown");
+  assert.equal(pidLiveness(-1, () => {}), "unknown");
+  assert.equal(pidLiveness(1.5, () => {}), "unknown");
+  assert.equal(pidLiveness("1234", () => {}), "unknown");
+  assert.equal(pidLiveness(NaN, () => {}), "unknown");
+});
+
+t("guard: pidAlive is the proven-alive boolean view of pidLiveness", () => {
+  const errno = (code) => () => { const e = new Error("x"); e.code = code; throw e; };
   assert.equal(pidAlive(1234, () => {}), true);
-  assert.equal(pidAlive(1234, () => { const e = new Error("x"); e.code = "EPERM"; throw e; }), true);
-  assert.equal(pidAlive(1234, () => { const e = new Error("x"); e.code = "ESRCH"; throw e; }), false);
-  assert.equal(pidAlive(1234, () => { const e = new Error("x"); e.code = "EINVAL"; throw e; }), false);
+  assert.equal(pidAlive(1234, errno("EPERM")), true);
+  assert.equal(pidAlive(1234, errno("ESRCH")), false);
+  assert.equal(pidAlive(1234, errno("EINVAL")), false);
   assert.equal(pidAlive(1234, () => { throw new Error("no code"); }), false);
   assert.equal(pidAlive(0, () => {}), false);
   assert.equal(pidAlive(-1, () => {}), false);
   assert.equal(pidAlive(1.5, () => {}), false);
   assert.equal(pidAlive("1234", () => {}), false);
+});
+
+t("guard: livenessValue normalizes tri-state and legacy boolean probes", () => {
+  assert.equal(livenessValue("alive"), "alive");
+  assert.equal(livenessValue("dead"), "dead");
+  assert.equal(livenessValue("unknown"), "unknown");
+  assert.equal(livenessValue(true), "alive");
+  assert.equal(livenessValue(false), "dead");
 });
 
 t("guard: processStartStampSync returns trimmed stamp or null", () => {
@@ -1088,6 +1257,373 @@ t("supervision --wait-ms is bounded: running phase times out honestly", () => {
   assert.equal(r.body.supervision.phase, "running");
   assert.ok(Date.now() - started < 10_000);
   rmSync(dir, { recursive: true, force: true });
+});
+
+// ---- panel command (Issue #436 / ae-a8n#343) ----
+
+t("panel refuses without --consent grant before any session opens", () => {
+  const r = run(["panel", "identify", "--locator", '{"title":"Project"}', "--session", "fake"]);
+  assert.equal(r.code, 2);
+  assert.equal(r.body.schema, "ae-devtools.panel/v1");
+  assert.equal(r.body.status, "refused");
+  assert.equal(r.body.reason, "CONSENT_NOT_GRANTED");
+  assert.equal(r.body.dispatched, false);
+});
+
+t("panel on fake session reports unavailable honestly (no ae-a8n host)", () => {
+  const r = run(["panel", "identify", "--locator", '{"title":"Project"}', "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.schema, "ae-devtools.panel/v1");
+  assert.equal(r.body.status, "unavailable");
+  assert.equal(r.body.dispatched, false);
+  assert.equal(r.body.session.kind, "fake");
+  assert.equal(r.body.session.evidenceLevel, "fake/mock only");
+  assert.ok(Array.isArray(r.body.nextActions) && r.body.nextActions.length > 0);
+  assert.ok(r.body.cleanup, "panel runs still settle session cleanup");
+});
+
+t("panel capabilities on fake session is unavailable, not a fabricated catalog", () => {
+  const r = run(["panel", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.status, "unavailable");
+});
+
+t("panel usage errors refuse BEFORE session open (bad action / locator / size)", () => {
+  const badAction = run(["panel", "bogus", "--consent", "grant"]);
+  assert.equal(badAction.code, 2);
+  assert.match(badAction.body.error, /usage: panel/);
+
+  // Missing/empty/malformed locator and missing resize size are usage
+  // errors — validated pre-flight so they never open a session.
+  const noLocator = run(["panel", "identify", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noLocator.code, 2);
+  assert.equal(noLocator.body.code, "USAGE");
+  assert.match(noLocator.body.message, /locator must be an object/);
+
+  const badLocatorJson = run(["panel", "identify", "--locator", "{oops", "--consent", "grant"]);
+  assert.equal(badLocatorJson.code, 2);
+  assert.equal(badLocatorJson.body.code, "USAGE");
+
+  const emptyLocator = run(["panel", "identify", "--locator", "{}", "--consent", "grant"]);
+  assert.equal(emptyLocator.code, 2);
+  assert.equal(emptyLocator.body.code, "USAGE");
+  assert.match(emptyLocator.body.message, /at least one field/);
+
+  const noSize = run(["panel", "resize", "--locator", '{"title":"x"}', "--consent", "grant"]);
+  assert.equal(noSize.code, 2);
+  assert.equal(noSize.body.code, "USAGE");
+  assert.match(noSize.body.message, /size must be an object/);
+});
+
+t("panel run leaves no run marker after clean close (residue parity)", async () => {
+  freshRunsDir();
+  const r = run(["panel", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  const markers = await listRuns({ dir: RUNS_DIR });
+  assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
+});
+
+// ---- workspace command (Issue #438 / ae-a8n#345) ----
+
+t("workspace refuses without --consent grant before any session opens", () => {
+  const r = run(["workspace", "observe", "--session", "fake"]);
+  assert.equal(r.code, 2);
+  assert.equal(r.body.schema, "ae-devtools.workspace/v1");
+  assert.equal(r.body.status, "refused");
+  assert.equal(r.body.reason, "CONSENT_NOT_GRANTED");
+  assert.equal(r.body.dispatched, false);
+});
+
+t("workspace on fake session reports unavailable honestly (no ae-a8n host)", () => {
+  const r = run(["workspace", "observe", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.schema, "ae-devtools.workspace/v1");
+  assert.equal(r.body.status, "unavailable");
+  assert.equal(r.body.dispatched, false);
+  assert.equal(r.body.session.kind, "fake");
+  assert.equal(r.body.session.evidenceLevel, "fake/mock only");
+  assert.ok(Array.isArray(r.body.nextActions) && r.body.nextActions.length > 0);
+  assert.ok(r.body.cleanup, "workspace runs still settle session cleanup");
+});
+
+t("workspace capabilities on fake session is unavailable, not a fabricated catalog", () => {
+  const r = run(["workspace", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.status, "unavailable");
+});
+
+t("workspace usage errors refuse BEFORE session open (bad action / name / request / expected)", () => {
+  const badAction = run(["workspace", "bogus", "--consent", "grant"]);
+  assert.equal(badAction.code, 2);
+  assert.match(badAction.body.error, /usage: workspace/);
+
+  const noName = run(["workspace", "switchTo", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noName.code, 2);
+  assert.equal(noName.body.code, "USAGE");
+  assert.match(noName.body.message, /name must be a non-empty string/);
+
+  const emptyName = run(["workspace", "switchTo", "--name", "  ", "--session", "fake", "--consent", "grant"]);
+  assert.equal(emptyName.code, 2);
+  assert.equal(emptyName.body.code, "USAGE");
+
+  const noRequest = run(["workspace", "arrange", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noRequest.code, 2);
+  assert.equal(noRequest.body.code, "USAGE");
+  assert.match(noRequest.body.message, /request must be a JSON object/);
+
+  const badRequestJson = run(["workspace", "arrange", "--request", "{oops", "--session", "fake", "--consent", "grant"]);
+  assert.equal(badRequestJson.code, 2);
+  assert.equal(badRequestJson.body.code, "USAGE");
+  assert.match(badRequestJson.body.message, /--request is not valid JSON/);
+
+  const noExpected = run(["workspace", "verifyRestore", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noExpected.code, 2);
+  assert.equal(noExpected.body.code, "USAGE");
+  assert.match(noExpected.body.message, /expected must be a JSON object/);
+});
+
+t("workspace run leaves no run marker after clean close (residue parity)", async () => {
+  freshRunsDir();
+  const r = run(["workspace", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  const markers = await listRuns({ dir: RUNS_DIR });
+  assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
+});
+
+
+// ---- evidence command (Issue #439 / ae-a8n#346) ----
+
+t("evidence refuses without --consent grant before any session opens", () => {
+  const r = run(["evidence", "document", "--session", "fake"]);
+  assert.equal(r.code, 2);
+  assert.equal(r.body.schema, "ae-devtools.evidence/v1");
+  assert.equal(r.body.status, "refused");
+  assert.equal(r.body.reason, "CONSENT_NOT_GRANTED");
+  assert.equal(r.body.dispatched, false);
+});
+
+t("evidence on fake session reports unavailable honestly (no ae-a8n host)", () => {
+  const r = run(["evidence", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.schema, "ae-devtools.evidence/v1");
+  assert.equal(r.body.evidence?.status ?? r.body.status, "unavailable");
+  assert.ok(r.body.cleanup, "evidence runs still settle session cleanup");
+});
+
+t("evidence capabilities on fake session is unavailable, not a fabricated catalog", () => {
+  const r = run(["evidence", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.body.status, "unavailable");
+  assert.equal(r.body.dispatched, false);
+  assert.match(r.body.nextActions[0], /--session a8n/);
+});
+
+t("evidence usage errors refuse BEFORE session open (bad action / requestId / refs / scope / options / id)", () => {
+  const badAction = run(["evidence", "bogus", "--consent", "grant"]);
+  assert.equal(badAction.code, 2);
+  assert.match(badAction.body.error, /usage: evidence/);
+
+  const noRequestId = run(["evidence", "join", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noRequestId.code, 2);
+  assert.equal(noRequestId.body.code, "USAGE");
+
+  const blankRequestId = run(["evidence", "join", "--request-id", "  ", "--session", "fake", "--consent", "grant"]);
+  assert.equal(blankRequestId.code, 2);
+  assert.equal(blankRequestId.body.code, "USAGE");
+
+  const noRefs = run(["evidence", "setRefs", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noRefs.code, 2);
+  assert.equal(noRefs.body.code, "USAGE");
+
+  const badRefsJson = run(["evidence", "setRefs", "--refs", "{oops", "--session", "fake", "--consent", "grant"]);
+  assert.equal(badRefsJson.code, 2);
+  assert.match(badRefsJson.body.message, /--refs is not valid JSON/);
+
+  const noScope = run(["evidence", "recordStart", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noScope.code, 2);
+  assert.equal(noScope.body.code, "USAGE");
+
+  const badKind = run(["evidence", "recordStart", "--scope", '{"kind":"screen"}', "--session", "fake", "--consent", "grant"]);
+  assert.equal(badKind.code, 2);
+  assert.equal(badKind.body.code, "USAGE");
+
+  const noId = run(["evidence", "recordStop", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noId.code, 2);
+  assert.equal(noId.body.code, "USAGE");
+});
+
+t("evidence run leaves no run marker after clean close (residue parity)", async () => {
+  freshRunsDir();
+  const r = run(["evidence", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  const markers = await listRuns({ dir: RUNS_DIR });
+  assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
+});
+
+
+// ---- input command (Issue #437 / ae-a8n#344) ----
+
+t("input refuses without --consent grant before any session opens", () => {
+  const r = run(["input", "identify", "--locator", '{"title":"x"}', "--session", "fake"]);
+  assert.equal(r.code, 2);
+  assert.equal(r.body.schema, "ae-devtools.input/v1");
+  assert.equal(r.body.status, "refused");
+  assert.equal(r.body.reason, "CONSENT_NOT_GRANTED");
+  assert.equal(r.body.dispatched, false);
+});
+
+t("input on fake session reports unavailable honestly (no ae-a8n host)", () => {
+  const r = run(["input", "identify", "--locator", '{"title":"x"}', "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  assert.equal(r.body.schema, "ae-devtools.input/v1");
+  assert.equal(r.body.status, "unavailable");
+  assert.equal(r.body.dispatched, false);
+  assert.ok(r.body.cleanup, "input runs still settle session cleanup");
+});
+
+t("input capabilities on fake session is unavailable, not a fabricated matrix", () => {
+  const r = run(["input", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.body.status, "unavailable");
+  assert.equal(r.body.dispatched, false);
+  assert.match(r.body.nextActions[0], /--session a8n/);
+});
+
+t("input usage errors refuse BEFORE session open (bad action / locator / args)", () => {
+  const badAction = run(["input", "bogus", "--consent", "grant"]);
+  assert.equal(badAction.code, 2);
+  assert.match(badAction.body.error, /usage: input/);
+
+  const noLocator = run(["input", "identify", "--session", "fake", "--consent", "grant"]);
+  assert.equal(noLocator.code, 2);
+  assert.equal(noLocator.body.code, "USAGE");
+  assert.match(noLocator.body.message, /locator must be an object/);
+
+  const badLocatorJson = run(["input", "identify", "--locator", "{oops", "--session", "fake", "--consent", "grant"]);
+  assert.equal(badLocatorJson.code, 2);
+  assert.match(badLocatorJson.body.message, /--locator is not valid JSON/);
+
+  const emptyLocator = run(["input", "identify", "--locator", "{}", "--session", "fake", "--consent", "grant"]);
+  assert.equal(emptyLocator.code, 2);
+  assert.equal(emptyLocator.body.code, "USAGE");
+
+  const badArgsJson = run(["input", "press", "--locator", '{"title":"x"}', "--args", "{oops", "--session", "fake", "--consent", "grant"]);
+  assert.equal(badArgsJson.code, 2);
+  assert.match(badArgsJson.body.message, /--args is not valid JSON/);
+
+  const noKey = run(["input", "press", "--locator", '{"title":"x"}', "--session", "fake", "--consent", "grant"]);
+  assert.equal(noKey.code, 2);
+  assert.equal(noKey.body.code, "USAGE");
+  assert.match(noKey.body.message, /args\.key/);
+
+  const noText = run(["input", "typeDirect", "--locator", '{"title":"x"}', "--session", "fake", "--consent", "grant"]);
+  assert.equal(noText.code, 2);
+  assert.equal(noText.body.code, "USAGE");
+  assert.match(noText.body.message, /args\.text/);
+});
+
+t("input run leaves no run marker after clean close (residue parity)", async () => {
+  freshRunsDir();
+  const r = run(["input", "capabilities", "--session", "fake", "--consent", "grant"]);
+  assert.equal(r.code, 1);
+  const markers = await listRuns({ dir: RUNS_DIR });
+  assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
+});
+
+// ---- Issue #435: CLI/MCP/VSCode supervision parity ----
+// All three surfaces must return the SAME runtime facts for the same
+// durable ae-a8n.supervision/v1 state: same snapshot fields, same
+// nextActions/stateFile passthrough. VSCode delegates literally to the
+// MCP tool; the contract pinned here is CLI-subprocess vs MCP callTool
+// vs the dir-addressed shared reader — identical modulo wall-clock
+// readAt stamps.
+
+const NEW_A8N_MOD = { supervisionReport: upstreamSupervisionReport };
+
+function supervisionFixtureDir() {
+  const dir = mkdtempSync(join(tmpdir(), "ae-sup-parity-"));
+  writeFileSync(join(dir, "supervision.json"), `${JSON.stringify({
+    schemaVersion: "ae-a8n.supervision/v1",
+    sessionId: "s1", phase: "needs-human", observationHealth: "ok",
+    blocking: {
+      host: "none", detail: "modal up",
+      windows: [{
+        title: "License", role: "AXWindow", subrole: "AXDialog", blocking: true,
+        tier: "human-required", dialogClass: "license", code: "X",
+        texts: [], buttons: ["OK"],
+      }],
+    },
+    pendingRequests: [],
+    enteredAt: new Date(Date.now() - 60_000).toISOString(),
+    deadline: new Date(Date.now() + 60_000).toISOString(),
+    evidence: [],
+    monitor: {
+      ownerId: "m", pid: 1, pidStart: null,
+      acquiredAt: new Date(Date.now() - 120_000).toISOString(),
+      heartbeatAt: new Date(Date.now() - 1_000).toISOString(),
+    },
+    history: [], updatedAt: new Date().toISOString(),
+  }, null, 2)}\n`);
+  return dir;
+}
+
+function stripReadAt(value) {
+  if (Array.isArray(value)) return value.map(stripReadAt);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k]) => k !== "readAt")
+        .map(([k, v]) => [k, stripReadAt(v)]),
+    );
+  }
+  return value;
+}
+
+await at("supervision parity: CLI / MCP / VSCode return identical runtime facts (Issue #435)", async () => {
+  const dir = supervisionFixtureDir();
+  try {
+    // Surface 1 — CLI subprocess: `supervision --session-root`.
+    const cli = run(["supervision", "--session-root", dir]);
+    assert.equal(cli.code, 0, `cli supervision failed: ${JSON.stringify(cli.body)}`);
+    assert.equal(cli.body.schema, "ae-devtools.cli.supervision/v1");
+    const cliSnap = cli.body.supervision;
+    assert.equal(cliSnap.status, "observed");
+    assert.equal(cliSnap.phase, "needs-human");
+
+    // Surface 2 — MCP ae_supervision with explicit sessionRoot and no
+    // open session: resolves the module lazily, same durable read.
+    const mcpRes = await callTool("ae_supervision", { sessionRoot: dir }, {
+      peekSession: () => ({ session: null }),
+      resolveSupervisionModule: async () => NEW_A8N_MOD,
+    });
+    const mcpPayload = JSON.parse(mcpRes?.content?.[0]?.text ?? "{}");
+    const mcpSnap = mcpPayload.supervision;
+    assert.equal(mcpSnap.status, "observed");
+    assert.equal(mcpSnap.phase, "needs-human");
+
+    // Surface 3 — VSCode controller.supervision delegates to the SAME
+    // MCP tool (structural parity by construction; verified end-to-end
+    // here against a stubbed session factory that must never be called).
+    const spyCalls = [];
+    const controller = createController({
+      sessionFactory: async () => { spyCalls.push("open"); return openFakeSession(); },
+      ui: { confirm: async () => true, info: async () => {}, error: async () => {} },
+    });
+    const vsc = await controller.supervision({ sessionRoot: dir });
+    assert.equal(vsc.command, "ae_supervision");
+    assert.equal(vsc.supervision.status, "observed");
+    assert.equal(spyCalls.length, 0, "supervision must never open a session");
+
+    // Parity: identical facts across all three surfaces (readAt is a
+    // wall-clock stamp, not a runtime fact).
+    assert.deepEqual(stripReadAt(mcpSnap), stripReadAt(cliSnap));
+    assert.deepEqual(stripReadAt(vsc.supervision), stripReadAt(cliSnap));
+
+    // The shared dir-addressed reader produces the same snapshot the
+    // surfaces embed — one decode path, no per-surface drift.
+    const shared = supervisionSnapshotForDir(dir, { aeA8n: NEW_A8N_MOD });
+    assert.deepEqual(stripReadAt(shared), stripReadAt(cliSnap));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 await finish("tests passed");

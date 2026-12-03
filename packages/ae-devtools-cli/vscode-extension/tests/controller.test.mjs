@@ -343,3 +343,311 @@ test("close is bounded when session.close hangs (Issue #196)", async () => {
     else process.env.AE_DEVTOOLS_CLI_FAKE_CLOSE = prev;
   }
 });
+
+// ---- panel command (Issue #436 / ae-a8n#343) ----
+
+test("panel requires an action; declined consent never opens a session", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const noAction = await c.panel({});
+  assert.equal(noAction.status, "refused");
+  assert.equal(noAction.reason, "USAGE");
+
+  const declined = createController({
+    sessionFactory: spy.factory,
+    ui: recordingUi({ "Panel identify": false }),
+  });
+  const res = await declined.panel({ action: "identify", locator: { title: "x" } });
+  assert.equal(res.status, "refused");
+  assert.equal(res.reason, "DECLINED_BY_USER");
+  assert.equal(res.dispatched, false);
+  assert.equal(spy.calls.length, 0, "declined panel consent must not open a session");
+});
+
+test("panel consent prompt names mutating actions as GUI mutations", async () => {
+  const spy = factorySpy();
+  const ui = recordingUi();
+  const c = createController({ sessionFactory: spy.factory, ui });
+  await c.panel({ action: "resize", locator: { title: "x" }, size: { width: 1, height: 1 } });
+  assert.equal(ui.prompts.length, 1);
+  assert.match(ui.prompts[0].detail, /MUTATES After Effects GUI panel state/);
+  assert.equal(ui.prompts[0].modal, true);
+});
+
+test("panel on fake session reports unavailable honestly through ae_panel", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const res = await c.panel({ action: "identify", locator: { title: "Project" } });
+  assert.equal(res.command, "ae_panel");
+  assert.equal(res.panel.status, "unavailable");
+  assert.equal(res.panel.dispatched, false);
+  assert.equal(res.session.kind, "fake");
+  assert.equal(res.session.evidenceLevel, "fake/mock only");
+  assert.ok(res.panel.nextActions.length > 0);
+  assert.equal(spy.calls.length, 1);
+});
+
+test("panel dispatches to a session panel handle and surfaces PanelError verbatim", async () => {
+  const panelHandle = {
+    available: true,
+    reason: null,
+    capabilities: async () => ({ identify: true }),
+    panel: () => ({
+      identify: async () => ({ status: "identified" }),
+      measure: async () => ({ width: 1, height: 1 }),
+      resize: async () => ({ resized: true }),
+      restore: async () => ({ restored: true }),
+      capture: async () => ({ image: null }),
+    }),
+  };
+  const c = createController({
+    sessionFactory: async () => ({ ...openFakeSession(), kind: "a8n", evidenceLevel: "verified on real host (macOS)", panel: panelHandle }),
+    ui: recordingUi(),
+  });
+  const caps = await c.panel({ action: "capabilities" });
+  assert.equal(caps.panel.status, "ok");
+  assert.equal(caps.panel.result.identify, true);
+  const id = await c.panel({ action: "identify", locator: { title: "Project" } });
+  assert.equal(id.panel.status, "ok");
+  assert.equal(id.panel.result.status, "identified");
+});
+
+// ---- workspace command (Issue #438 / ae-a8n#345) ----
+
+test("workspace requires an action; declined consent never opens a session", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const noAction = await c.workspace({});
+  assert.equal(noAction.status, "refused");
+  assert.equal(noAction.reason, "USAGE");
+
+  const declined = createController({
+    sessionFactory: spy.factory,
+    ui: recordingUi({ "Workspace observe": false }),
+  });
+  const res = await declined.workspace({ action: "observe" });
+  assert.equal(res.status, "refused");
+  assert.equal(res.reason, "DECLINED_BY_USER");
+  assert.equal(res.dispatched, false);
+  assert.equal(spy.calls.length, 0, "declined workspace consent must not open a session");
+});
+
+test("workspace consent prompt names mutating actions as GUI mutations", async () => {
+  const spy = factorySpy();
+  const ui = recordingUi();
+  const c = createController({ sessionFactory: spy.factory, ui });
+  await c.workspace({ action: "switchTo", name: "すべてのパネル" });
+  assert.equal(ui.prompts.length, 1);
+  assert.match(ui.prompts[0].detail, /MUTATES After Effects GUI workspace state/);
+  assert.equal(ui.prompts[0].modal, true);
+});
+
+test("workspace on fake session reports unavailable honestly through ae_workspace", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const res = await c.workspace({ action: "observe" });
+  assert.equal(res.command, "ae_workspace");
+  assert.equal(res.workspace.status, "unavailable");
+  assert.equal(res.workspace.dispatched, false);
+  assert.equal(res.session.kind, "fake");
+  assert.equal(res.session.evidenceLevel, "fake/mock only");
+  assert.ok(res.workspace.nextActions.length > 0);
+  assert.equal(spy.calls.length, 1);
+});
+
+test("workspace dispatches to a session workspace handle and surfaces WorkspaceError verbatim", async () => {
+  const workspaceHandle = {
+    available: true,
+    reason: null,
+    capabilities: async () => ({ observe: true, switchTo: true, arrange: false }),
+    workspace: () => ({
+      observe: async () => ({ active: "デフォルト" }),
+      listWorkspaces: async () => ({ workspaces: [] }),
+      switchTo: async (name) => ({ switched: true, name }),
+      arrange: async () => { const e = new Error("no drag vehicle"); e.code = "unsupported"; throw e; },
+      verifyRestore: async () => { const e = new Error("held"); e.code = "A8N-UNK-001"; throw e; },
+    }),
+  };
+  const c = createController({
+    sessionFactory: async () => ({ ...openFakeSession(), kind: "a8n", evidenceLevel: "verified on real host (macOS)", workspace: workspaceHandle }),
+    ui: recordingUi(),
+  });
+  const caps = await c.workspace({ action: "capabilities" });
+  assert.equal(caps.workspace.status, "ok");
+  assert.equal(caps.workspace.result.arrange, false);
+  const sw = await c.workspace({ action: "switchTo", name: "すべてのパネル" });
+  assert.equal(sw.workspace.status, "ok");
+  assert.equal(sw.workspace.result.switched, true);
+  const arr = await c.workspace({ action: "arrange", request: { panels: [] } });
+  assert.equal(arr.workspace.status, "error");
+  assert.equal(arr.workspace.error.code, "unsupported");
+  const vr = await c.workspace({ action: "verifyRestore", expected: {} });
+  assert.equal(vr.workspace.error.code, "A8N-UNK-001");
+  assert.match(vr.workspace.nextActions[0], /UNKNOWN outcome holding/);
+});
+
+// ---- evidence command (Issue #439 / ae-a8n#346) ----
+
+test("evidence requires an action; declined consent never opens a session", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const noAction = await c.evidence({});
+  assert.equal(noAction.status, "refused");
+  assert.equal(noAction.reason, "USAGE");
+
+  const declined = createController({
+    sessionFactory: spy.factory,
+    ui: recordingUi({ "Evidence document on fake session?": false }),
+  });
+  const res = await declined.evidence({ action: "document" });
+  assert.equal(res.status, "refused");
+  assert.equal(res.reason, "DECLINED_BY_USER");
+  assert.equal(res.dispatched, false);
+  assert.equal(spy.calls.length, 0, "declined evidence consent must not open a session");
+});
+
+test("evidence consent prompt names mutating actions as state changes", async () => {
+  const spy = factorySpy();
+  const ui = recordingUi();
+  const c = createController({ sessionFactory: spy.factory, ui });
+  await c.evidence({ action: "recordStart", scope: { kind: "session" } });
+  assert.equal(ui.prompts.length, 1);
+  assert.match(ui.prompts[0].detail, /CHANGES evidence\/recording state/);
+  assert.match(ui.prompts[0].detail, /verbatim/);
+  assert.equal(ui.prompts[0].modal, true);
+});
+
+test("evidence on fake session reports unavailable honestly through ae_evidence", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const res = await c.evidence({ action: "document" });
+  assert.equal(res.command, "ae_evidence");
+  assert.equal(res.evidence.status, "unavailable");
+  assert.equal(res.evidence.dispatched, false);
+  assert.equal(res.session.kind, "fake");
+  assert.equal(res.session.evidenceLevel, "fake/mock only");
+  assert.ok(res.evidence.nextActions.length > 0);
+  assert.equal(spy.calls.length, 1);
+});
+
+test("evidence dispatches to a session evidence handle and surfaces RecordingError verbatim", async () => {
+  const evidenceHandle = {
+    available: true,
+    reason: null,
+    evidence: () => ({
+      document: () => ({ schema: "ae-a8n.gui-evidence/v1", segments: [{ id: "seg-1" }] }),
+      consumerRefs: () => null,
+      setConsumerRefs: () => ({}),
+      consumerArtifacts: () => [],
+      joinOperation: (requestId) => ({ requestId, sameRun: { verified: true, checks: [] } }),
+      discoverRenderOutputs: async () => ({ added: [] }),
+    }),
+    record: () => ({
+      start: async () => { const e = new Error("no grant"); e.code = "unauthorized"; throw e; },
+      stop: async () => ({ segment: { playable: true } }),
+      active: () => [],
+    }),
+  };
+  const c = createController({
+    sessionFactory: async () => ({ ...openFakeSession(), kind: "a8n", evidenceLevel: "verified on real host (macOS)", evidence: evidenceHandle }),
+    ui: recordingUi(),
+  });
+  const doc = await c.evidence({ action: "document" });
+  assert.equal(doc.evidence.status, "ok");
+  assert.equal(doc.evidence.result.segments[0].id, "seg-1");
+  const join = await c.evidence({ action: "join", requestId: "req-9" });
+  assert.equal(join.evidence.status, "ok");
+  assert.equal(join.evidence.result.sameRun.verified, true);
+  const start = await c.evidence({ action: "recordStart", scope: { kind: "display" }, options: { authorization: { scopes: ["display"], sessionKinds: ["console"], grantedBy: "t" } } });
+  assert.equal(start.evidence.status, "error");
+  assert.equal(start.evidence.error.code, "unauthorized");
+  assert.match(start.evidence.nextActions[0], /§5\.7|authorization/);
+});
+
+// ---- input command (Issue #437 / ae-a8n#344) ----
+
+test("input requires an action; declined consent never opens a session", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const noAction = await c.input({});
+  assert.equal(noAction.status, "refused");
+  assert.equal(noAction.reason, "USAGE");
+
+  const declined = createController({
+    sessionFactory: spy.factory,
+    ui: recordingUi({ "Input identify on fake session?": false }),
+  });
+  const res = await declined.input({ action: "identify", locator: { title: "x" } });
+  assert.equal(res.status, "refused");
+  assert.equal(res.reason, "DECLINED_BY_USER");
+  assert.equal(res.dispatched, false);
+  assert.equal(spy.calls.length, 0, "declined input consent must not open a session");
+});
+
+test("input consent prompt names mutating actions as OS input posting", async () => {
+  const spy = factorySpy();
+  const ui = recordingUi();
+  const c = createController({ sessionFactory: spy.factory, ui });
+  await c.input({ action: "typeDirect", locator: { title: "x" }, args: { text: "hi" } });
+  assert.equal(ui.prompts.length, 1);
+  assert.match(ui.prompts[0].detail, /POSTS OS-level input/);
+  assert.match(ui.prompts[0].detail, /verbatim/);
+  assert.equal(ui.prompts[0].modal, true);
+});
+
+test("input observe actions get the read-class consent detail", async () => {
+  const spy = factorySpy();
+  const ui = recordingUi();
+  const c = createController({ sessionFactory: spy.factory, ui });
+  await c.input({ action: "imeModeQuery", locator: { title: "x" } });
+  assert.equal(ui.prompts.length, 1);
+  assert.match(ui.prompts[0].detail, /reads input\/IME\/clipboard state/);
+});
+
+test("input on fake session reports unavailable honestly through ae_input", async () => {
+  const spy = factorySpy();
+  const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
+  const res = await c.input({ action: "capabilities" });
+  assert.equal(res.command, "ae_input");
+  assert.equal(res.input.status, "unavailable");
+  assert.equal(res.input.dispatched, false);
+  assert.equal(res.session.kind, "fake");
+  assert.equal(res.session.evidenceLevel, "fake/mock only");
+  assert.ok(res.input.nextActions.length > 0);
+  assert.equal(spy.calls.length, 1);
+});
+
+test("input dispatches to a session input handle and returns audit records verbatim", async () => {
+  const inputHandle = {
+    available: true,
+    reason: null,
+    capabilities: () => ({ platform: "darwin", capabilities: { keyPosting: "supported" } }),
+    input: () => ({
+      identify: async () => ({ pid: 42, surface: { attribution: "owned" } }),
+      press: async () => ({
+        operationId: "op-1", operation: "press", verdict: "refused",
+        refusal: { code: "refused", reason: "inputMutationGate closed" },
+        cleanup: { released: true }, observedAt: "2026-12-02T00:00:00.000Z",
+      }),
+      keyDown: async () => { const e = new Error("foreign pid took focus"); e.code = "blocked-foreign-focus"; e.name = "InputError"; throw e; },
+    }),
+  };
+  const c = createController({
+    sessionFactory: async () => ({ ...openFakeSession(), kind: "a8n", evidenceLevel: "verified on real host (macOS)", input: inputHandle }),
+    ui: recordingUi(),
+  });
+  const caps = await c.input({ action: "capabilities" });
+  assert.equal(caps.input.status, "ok");
+  assert.equal(caps.input.result.platform, "darwin");
+  const id = await c.input({ action: "identify", locator: { title: "Composition" } });
+  assert.equal(id.input.status, "ok");
+  assert.equal(id.input.result.surface.attribution, "owned");
+  const press = await c.input({ action: "press", locator: { title: "x" }, args: { key: "return" } });
+  assert.equal(press.input.status, "ok");
+  assert.equal(press.input.result.verdict, "refused");
+  assert.equal(press.input.result.refusal.code, "refused");
+  const kd = await c.input({ action: "keyDown", locator: { title: "x" }, args: { key: "a" } });
+  assert.equal(kd.input.status, "error");
+  assert.equal(kd.input.error.code, "blocked-foreign-focus");
+  assert.match(kd.input.nextActions[0], /focus/);
+});

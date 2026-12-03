@@ -14,3 +14,7 @@ node_modules/
 .env
 .env.*
 !.env.example*
+
+# agent fetch/reference dirs (canonical skills live in skills/)
+.agents/
+.claude/

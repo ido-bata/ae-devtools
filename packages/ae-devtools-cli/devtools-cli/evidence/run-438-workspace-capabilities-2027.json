@@ -1,0 +1,48 @@
+{
+  "schema": "ae-devtools.workspace/v1",
+  "action": "capabilities",
+  "session": {
+    "aeVersion": "27.0x78",
+    "ownership": "owned",
+    "aeA8nHead": "a7492d32ca2b3a0cb9781829bdeea5a77fce4fa6",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "at": "2026-12-01T21:23:25.130Z",
+  "status": "ok",
+  "result": {
+    "platform": "darwin",
+    "observe": {
+      "support": "implemented",
+      "verification": "automated test",
+      "reason": "menu checkmark identity + panel frames + read-only workspace XML are wired but AE's menu AX fidelity and the XML layout are unverified on a real host"
+    },
+    "switchWorkspace": {
+      "support": "implemented",
+      "verification": "verified on real host",
+      "reason": "permitted by workspaceMutationGate() on the #509-cleared menu-invoke class; verified end-to-end on owned AE 2027 — ja menu path resolved through the declared candidates, AXPress dispatched, and the checkmark postcondition flipped to the requested workspace with panel-frame deltas (docs/evidence/realhost-2026-12-02/workspace-switch-509.json)"
+    },
+    "arrange": {
+      "support": "unsupported",
+      "verification": "automated test",
+      "reason": "no drag vehicle exists yet — the B-IME mouse-drag poster (specs/ime-input/spec.md §6, #372) is unimplemented, so arrange refuses unsupported even where the mutation gate would allow"
+    },
+    "verifyRestore": {
+      "support": "implemented",
+      "verification": "automated test",
+      "reason": "frame-equality + XML-record comparison is observe-class and runs wherever an owned target is attested; what it proves about a real AE restore is unverified on a real host"
+    },
+    "monitors": {
+      "support": "implemented",
+      "verification": "automated test",
+      "reason": "display census (CGGetActiveDisplayList bounds/pixels/backingScale) + per-frame display membership and mixed-DPI flags are observe-class evidence; single-display hosts report topology \"single\" honestly, and per-monitor restore fidelity stays unverified on a real host (spec §11)"
+    }
+  },
+  "dispatched": true,
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}

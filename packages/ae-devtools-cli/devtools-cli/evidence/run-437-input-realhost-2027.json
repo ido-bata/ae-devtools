@@ -1,0 +1,41 @@
+{
+  "session": {
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)"
+  },
+  "pid": 77027,
+  "activate": "FRONTMOST-SET",
+  "open": "ok",
+  "identifyAttempts": [
+    "ok"
+  ],
+  "identify": {
+    "status": "ok",
+    "code": null,
+    "attribution": "owned",
+    "windowNumber": null
+  },
+  "imeModeQuery": {
+    "status": "ok",
+    "code": null,
+    "mode": "com.apple.keylayout.ABC"
+  },
+  "clipboardRead": {
+    "status": "ok",
+    "code": null,
+    "hasText": false
+  },
+  "compositionObserve": {
+    "status": "ok",
+    "code": null,
+    "records": null
+  },
+  "press": {
+    "status": "ok",
+    "verdict": "refused",
+    "refusal": {
+      "code": "unavailable",
+      "reason": "session-stream/shared-state input requires an explicit GlobalInputAuthorization token or scope (spec §5.4); none was provided — this is reported, never a silent no-op"
+    }
+  }
+}
