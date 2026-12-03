@@ -12,10 +12,24 @@ fake-level evidence として記録され、real-host 検証済みとは表示�
 
 ```sh
 npm install @ido-bata/ae-devtools-cli          # registry latest
-npm install @ido-bata/ae-devtools-cli@0.8.0    # this release, once published
+npm install @ido-bata/ae-devtools-cli@0.9.0    # this release, once published
 # tarball / local checkout からも可:
-npm install ./ae-devtools-cli-0.8.0.tgz
+npm install ./ae-devtools-cli-0.9.0.tgz
 ```
+
+### Migrating to 0.9.0
+
+- The `@ido-bata/ae-a8n` pin moves to `0.7.0` exactly. `--ae-a8n-root`
+  overrides pointing at older local builds are refused as unsupported —
+  the supervision durable file decoder, reaper, and health/wait reads
+  are delegated to the resolved ae-a8n module and the duplicated local
+  implementations were removed (#433, #434).
+- `ae-a8n.supervision/v1` remains the cross-version / attached-session
+  contract; consumer-side verdict mapping, `needsHumanInfo`, and
+  snapshots stay consumer-owned.
+- New consumer surfaces for the ae-a8n 0.7.0 GUI contracts: panel
+  resize/capture, IME/composition input, workspace operations, and
+  evidence artifacts are exposed on CLI / MCP / VSCode (#436–#439).
 
 ### Migrating to 0.8.0
 
