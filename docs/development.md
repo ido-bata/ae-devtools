@@ -179,3 +179,7 @@ Stack 運用の canonical description は [`docs/architecture/ADR-0003-weekly-re
 6. local best judgment
 
 詳細: [`AGENTS.md §11`](../AGENTS.md#11-engineering-decision-precedence--user-escalation) + `engineering-decisions` Skill。
+
+## Runtime delegation delivery
+
+The task and dependency projection for #425/#426 is [runtime delegation tasks](specs/runtime-delegation/tasks.md). ADR-0018 remains the authority on the responsibility boundary; the task projection fixes the delivery order and acceptance without redefining it.
