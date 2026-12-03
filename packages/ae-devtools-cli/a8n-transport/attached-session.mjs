@@ -65,6 +65,15 @@
  * attested at open (no pid) refuse mutating ops the same way; reads
  * are unaffected.
  *
+ * Modal gate (Issue #454): revalidateTarget() also consults
+ * `ae.guiState()` — the read-only window census ae-a8n exposes for
+ * attach sessions since 0.7.0 (ae-a8n#598) — and refuses mutating
+ * dispatch with ATTACHED_MODAL_PRESENT while the host shows blocking
+ * windows. Read dispatches are never gated; dev-loop surfaces annotate
+ * their evidence with the same observation (dev-loop/supervision.mjs
+ * attachedGuiObservation) so a wedged UI is visible instead of reads
+ * silently completing against it.
+ *
  * Project pin: `options.projectFile` names the project file the
  * caller expects the attached AE to have open. After attach the open
  * project's file is compared (normalized, case-folded on
@@ -762,12 +771,10 @@ export async function openAttachedSliceSession(options = {}) {
         // Modal gate (Issue #454): a blocking window on the attached
         // host means the UI is in a state mutations must not touch.
         // guiState() is the on-demand census — no supervision file is
-        // required. NOTE: current ae-a8n returns status "unavailable"
-        // for attach sessions (recoveryTarget is owned-only by design,
-        // ae-a8n#598), so today this gate is inert; it engages
-        // automatically once ae-a8n exposes read-only GUI observation
-        // for attached sessions. Builds without guiState skip the same
-        // way — recorded, not silent.
+        // required — and since ae-a8n 0.7.0 (ae-a8n#598) it re-proves
+        // the census-selected attach target, so an "observed" report
+        // here is about THIS host. "unavailable" reports and builds
+        // without guiState skip the check — recorded, not silent.
         if (typeof ae.guiState === "function") {
           const gs = await ae.guiState();
           const blocking =

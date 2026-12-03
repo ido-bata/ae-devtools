@@ -36,6 +36,7 @@ import {
   awaitSupervisionPhaseForDir,
   guardedSupervisionSnapshot,
   attachedTargetGuardVerdict,
+  attachedGuiObservation,
 } from "../dev-loop/supervision.mjs";
 import { sessionDirFor, aeA8nModuleFor } from "../a8n-transport/supervision.mjs";
 import { panelAct, validatePanelArgs, PANEL_ACTIONS, PANEL_SCHEMA } from "../dev-loop/gui-panel.mjs";
@@ -388,12 +389,18 @@ export async function callTool(name, args = {}, ctx = {}) {
         event: isUnknownOutcome(result) ? "timeout" : "resolved",
       });
       const diagnostics = await failureDiagnostics({ result, session, requestId });
+      // Attached-session GUI observation (Issue #454): the durable
+      // supervision contract cannot see the attached host's windows —
+      // ae.guiState() is the read-only census. Annotation only, never a
+      // dispatch gate; null for non-attached/no-guiState sessions.
+      const guiObservation = await attachedGuiObservation(session);
       return toolResult({
         schema: MCP_SCHEMA,
         session: sessionBlock(session),
         outcome: normalizedOutcome(result),
         result,
         ...(diagnostics !== null ? { diagnostics } : {}),
+        ...(guiObservation !== null ? { guiObservation } : {}),
       }, isBadOutcome(result));
     }
     case "ae_verify": {
@@ -423,12 +430,14 @@ export async function callTool(name, args = {}, ctx = {}) {
         event: isUnknownOutcome(result) ? "timeout" : "resolved",
       });
       const diagnostics = await failureDiagnostics({ result, session, requestId });
+      const guiObservation = await attachedGuiObservation(session);
       return toolResult({
         schema: MCP_SCHEMA,
         session: sessionBlock(session),
         outcome: normalizedOutcome(result),
         result,
         ...(diagnostics !== null ? { diagnostics } : {}),
+        ...(guiObservation !== null ? { guiObservation } : {}),
       }, isBadOutcome(result));
     }
     case "ae_session": {
