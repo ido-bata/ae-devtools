@@ -284,6 +284,23 @@ export async function attachedGuiObservation(session, { timeoutMs = 10_000 } = {
       blockingWindows: windows
         .filter((w) => w?.blocking === true)
         .map((w) => ({ title: w.title ?? null, role: w.role ?? null })),
+      // Census honesty (ae-a8n#330/#451): an AX-suspect report or
+      // unaccounted/foreign/unmatched windows mean the listing — and
+      // therefore `blockingWindows` — can under-report what is on
+      // screen. Carried verbatim so "no blocking windows" is never read
+      // as "clean screen proven".
+      ...(report?.status === "observed"
+        ? {
+            axSuspect: report.axSuspect === true,
+            axUnaccountedWindowCount: Array.isArray(report.axUnaccountedWindows)
+              ? report.axUnaccountedWindows.length
+              : 0,
+            axForeignWindowCount:
+              typeof report.axForeignWindowCount === "number" ? report.axForeignWindowCount : 0,
+            axUnmatchedWindowCount:
+              typeof report.axUnmatchedWindowCount === "number" ? report.axUnmatchedWindowCount : 0,
+          }
+        : {}),
     };
   } catch (error) {
     return {

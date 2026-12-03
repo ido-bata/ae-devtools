@@ -316,6 +316,34 @@ test("attachedGuiObservation: compact snapshot with blocking windows", async () 
     { title: "ScriptUI Dialog", role: "AXWindow" },
     { title: "comp 1", role: "AXWindow" },
   ]);
+  // Census honesty fields ride the snapshot: an AX-suspect or
+  // under-accounted listing must never read as a proven-clean screen.
+  assert.equal(obs.axSuspect, false);
+  assert.equal(obs.axUnaccountedWindowCount, 0);
+  assert.equal(obs.axForeignWindowCount, 0);
+  assert.equal(obs.axUnmatchedWindowCount, 0);
+});
+
+test("attachedGuiObservation: census-honesty fields surface under-reporting", async () => {
+  const dir = tmp();
+  const s = attachedWithAe(dir, {
+    guiState: async () => ({
+      status: "observed",
+      observedAt: "2026-12-02T00:00:00.000Z",
+      windows: [],
+      axSuspect: true,
+      axUnaccountedWindows: [{ layer: 0, onScreen: false, name: "modal?", bounds: null }],
+      axUnaccountedCensusWindows: [],
+      axForeignWindowCount: 2,
+      axUnmatchedWindowCount: 1,
+    }),
+  });
+  const obs = await attachedGuiObservation(s);
+  assert.equal(obs.axSuspect, true);
+  assert.equal(obs.axUnaccountedWindowCount, 1);
+  assert.equal(obs.axForeignWindowCount, 2);
+  assert.equal(obs.axUnmatchedWindowCount, 1);
+  assert.deepEqual(obs.blockingWindows, []);
 });
 
 test("attachedGuiObservation: unavailable report and thrown errors stay honest", async () => {

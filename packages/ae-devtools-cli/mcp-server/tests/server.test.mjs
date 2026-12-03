@@ -436,6 +436,54 @@ test("ae_supervision on attached session: failed target guard fails closed", asy
   await c.server.close();
 });
 
+test("ae_execute/ae_verify on attached session annotate guiObservation (Issue #454)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ae-sup-att-gui-"));
+  const s = fakeAttachedSession(dir);
+  s.slice = {
+    ae: {
+      guiState: async () => ({
+        status: "observed",
+        observedAt: "2026-12-02T00:00:00.000Z",
+        windows: [
+          { title: "ScriptUI Dialog", role: "AXWindow", blocking: true },
+          { title: "Untitled Project", role: "AXWindow", blocking: false },
+        ],
+        axSuspect: false,
+        axUnaccountedWindows: [],
+        axForeignWindowCount: 0,
+        axUnmatchedWindowCount: 0,
+      }),
+    },
+  };
+  const c = makeClient({ sessionFactory: async () => s });
+  const exec = toolPayload(await c.request("tools/call", {
+    name: "ae_execute",
+    arguments: { opId: "read.projectSummary", consent: "grant" },
+  }));
+  assert.equal(exec.payload.guiObservation.status, "observed");
+  assert.equal(exec.payload.guiObservation.windowCount, 2);
+  assert.deepEqual(exec.payload.guiObservation.blockingWindows, [
+    { title: "ScriptUI Dialog", role: "AXWindow" },
+  ]);
+  assert.equal(exec.payload.guiObservation.axSuspect, false);
+  const ver = toolPayload(await c.request("tools/call", {
+    name: "ae_verify", arguments: { consent: "grant" },
+  }));
+  assert.equal(ver.payload.guiObservation.status, "observed");
+  rmSync(dir, { recursive: true, force: true });
+  await c.server.close();
+});
+
+test("ae_execute on non-attached session carries no guiObservation", async () => {
+  const c = makeClient(); // default fake session — not attached
+  const { payload } = toolPayload(await c.request("tools/call", {
+    name: "ae_execute",
+    arguments: { opId: "read.projectSummary", consent: "grant" },
+  }));
+  assert.equal("guiObservation" in payload, false);
+  await c.server.close();
+});
+
 test("ae_supervision on attached session without targetGuard fails closed", async () => {
   const dir = mkdtempSync(join(tmpdir(), "ae-sup-att-noguard-"));
   writeSupervisionDoc(dir);
