@@ -24,6 +24,11 @@ import {
   withTimeout,
 } from "../real-run-kit.mjs";
 import { consentScopeFor } from "../../trusted-execution/permissions.mjs";
+import { supervisionSnapshotForDir } from "../../dev-loop/supervision.mjs";
+import { callTool } from "../../mcp-server/tools.mjs";
+import { createController } from "../../vscode-extension/controller.mjs";
+import { openFakeSession } from "../fake-session.mjs";
+import { supervisionReport as upstreamSupervisionReport } from "@ido-bata/ae-a8n";
 import { t, at, finish } from "../../scripts/testkit.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1521,6 +1526,104 @@ t("input run leaves no run marker after clean close (residue parity)", async () 
   assert.equal(r.code, 1);
   const markers = await listRuns({ dir: RUNS_DIR });
   assert.equal(markers.length, 0, "cleanly closed run must not leave a marker");
+});
+
+// ---- Issue #435: CLI/MCP/VSCode supervision parity ----
+// All three surfaces must return the SAME runtime facts for the same
+// durable ae-a8n.supervision/v1 state: same snapshot fields, same
+// nextActions/stateFile passthrough. VSCode delegates literally to the
+// MCP tool; the contract pinned here is CLI-subprocess vs MCP callTool
+// vs the dir-addressed shared reader — identical modulo wall-clock
+// readAt stamps.
+
+const NEW_A8N_MOD = { supervisionReport: upstreamSupervisionReport };
+
+function supervisionFixtureDir() {
+  const dir = mkdtempSync(join(tmpdir(), "ae-sup-parity-"));
+  writeFileSync(join(dir, "supervision.json"), `${JSON.stringify({
+    schemaVersion: "ae-a8n.supervision/v1",
+    sessionId: "s1", phase: "needs-human", observationHealth: "ok",
+    blocking: {
+      host: "none", detail: "modal up",
+      windows: [{
+        title: "License", role: "AXWindow", subrole: "AXDialog", blocking: true,
+        tier: "human-required", dialogClass: "license", code: "X",
+        texts: [], buttons: ["OK"],
+      }],
+    },
+    pendingRequests: [],
+    enteredAt: new Date(Date.now() - 60_000).toISOString(),
+    deadline: new Date(Date.now() + 60_000).toISOString(),
+    evidence: [],
+    monitor: {
+      ownerId: "m", pid: 1, pidStart: null,
+      acquiredAt: new Date(Date.now() - 120_000).toISOString(),
+      heartbeatAt: new Date(Date.now() - 1_000).toISOString(),
+    },
+    history: [], updatedAt: new Date().toISOString(),
+  }, null, 2)}\n`);
+  return dir;
+}
+
+function stripReadAt(value) {
+  if (Array.isArray(value)) return value.map(stripReadAt);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k]) => k !== "readAt")
+        .map(([k, v]) => [k, stripReadAt(v)]),
+    );
+  }
+  return value;
+}
+
+await at("supervision parity: CLI / MCP / VSCode return identical runtime facts (Issue #435)", async () => {
+  const dir = supervisionFixtureDir();
+  try {
+    // Surface 1 — CLI subprocess: `supervision --session-root`.
+    const cli = run(["supervision", "--session-root", dir]);
+    assert.equal(cli.code, 0, `cli supervision failed: ${JSON.stringify(cli.body)}`);
+    assert.equal(cli.body.schema, "ae-devtools.cli.supervision/v1");
+    const cliSnap = cli.body.supervision;
+    assert.equal(cliSnap.status, "observed");
+    assert.equal(cliSnap.phase, "needs-human");
+
+    // Surface 2 — MCP ae_supervision with explicit sessionRoot and no
+    // open session: resolves the module lazily, same durable read.
+    const mcpRes = await callTool("ae_supervision", { sessionRoot: dir }, {
+      peekSession: () => ({ session: null }),
+      resolveSupervisionModule: async () => NEW_A8N_MOD,
+    });
+    const mcpPayload = JSON.parse(mcpRes?.content?.[0]?.text ?? "{}");
+    const mcpSnap = mcpPayload.supervision;
+    assert.equal(mcpSnap.status, "observed");
+    assert.equal(mcpSnap.phase, "needs-human");
+
+    // Surface 3 — VSCode controller.supervision delegates to the SAME
+    // MCP tool (structural parity by construction; verified end-to-end
+    // here against a stubbed session factory that must never be called).
+    const spyCalls = [];
+    const controller = createController({
+      sessionFactory: async () => { spyCalls.push("open"); return openFakeSession(); },
+      ui: { confirm: async () => true, info: async () => {}, error: async () => {} },
+    });
+    const vsc = await controller.supervision({ sessionRoot: dir });
+    assert.equal(vsc.command, "ae_supervision");
+    assert.equal(vsc.supervision.status, "observed");
+    assert.equal(spyCalls.length, 0, "supervision must never open a session");
+
+    // Parity: identical facts across all three surfaces (readAt is a
+    // wall-clock stamp, not a runtime fact).
+    assert.deepEqual(stripReadAt(mcpSnap), stripReadAt(cliSnap));
+    assert.deepEqual(stripReadAt(vsc.supervision), stripReadAt(cliSnap));
+
+    // The shared dir-addressed reader produces the same snapshot the
+    // surfaces embed — one decode path, no per-surface drift.
+    const shared = supervisionSnapshotForDir(dir, { aeA8n: NEW_A8N_MOD });
+    assert.deepEqual(stripReadAt(shared), stripReadAt(cliSnap));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 await finish("tests passed");
