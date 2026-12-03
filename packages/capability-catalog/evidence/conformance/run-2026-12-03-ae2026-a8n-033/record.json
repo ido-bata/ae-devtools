@@ -1,0 +1,61 @@
+{
+ "schema": "ae-devtools.conformance-record/v1",
+ "recordVersion": 1,
+ "capabilityIds": [
+  "ae.scripting.app.newProject",
+  "ae.scripting.app.open",
+  "ae.scripting.Project.save",
+  "ae.scripting.ItemCollection.addComp",
+  "ae.scripting.Item.remove",
+  "ae.scripting.Project.activeItem",
+  "ae.scripting.Item.name",
+  "ae.scripting.Item.id",
+  "ae.scripting.Item.typeName"
+ ],
+ "platform": {
+  "os": "darwin",
+  "osVersion": "27.2.1",
+  "arch": "arm64"
+ },
+ "aeVersion": {
+  "version": "26.5.3x9",
+  "build": "9"
+ },
+ "sdkBuild": null,
+ "sdkBuildStatus": "not-applicable",
+ "verification": "verified-real-host",
+ "result": "PASS",
+ "catalogBinding": {
+  "kind": "real-host",
+  "ref": "packages/capability-catalog/evidence/conformance/run-2026-12-03-ae2026-a8n-033",
+  "platform": "darwin"
+ },
+ "sourceSha": "40ee504bf2375d5d49a45ed804d8a3562db391e0",
+ "runId": "run-2026-12-03-ae2026-a8n-033",
+ "artifactHashes": {
+  "Conformance-Disposable.aep": "78a27968adecd8ed6e54b83cfb193161aa6f7b7ffe00c8c154bca3bb24951319",
+  "Conformance-MCP-Disposable.aep": "385a979240acb36d611f59fb0f571238748c189b6842c00b4dee803f701e05be",
+  "a8n-host-ext.js": "c5712afb72bf9d216b1f46bac0f8336f12a633137a90afcfc51f4dc68af32f43",
+  "ae-a8n-0.7.0.tgz": "e26bb07da57d11b2e0e974f09347867e875a578cf3eca1ff2fb53f4a3fec9f5b",
+  "cli-doctor.json": "4184eadbd224b879fdd1ec3ecd6eb3b486b73a88bdb9b2da88d0e8a16041284c",
+  "cli-project-open.json": "33b6d09b9ba453ad8d53d92056fcd7c168789e7636b7db0cbb9acdeaead582a8",
+  "harness-mcp-real-run.mjs": "3422d44f83d5eac66be5f1f3a16ca0df24fb57a6236791d9ea710f55fef8441e",
+  "harness-real-run.mjs": "2f02ffd3bd01791c880b45f543e2f97d82e5d6a30b0c2684e980e429980dd00d",
+  "mcp-stdio.jsonl": "87f72be1a30cb408689c2a3337987531622be5e72ce1f98c8bdd120c0d105902",
+  "session-a8n-jsx.json": "d94ffd3cbcec86aa1aebea674f540e0e6e8b802620cdefe9353992cfa76eed51",
+  "trace.jsonl": "fb242d4f0319b09d2f3572ddb33b385e0a6ba427b63ec02d76d5654e7ecf4153"
+ },
+ "environment": {
+  "disposableProject": true,
+  "sideEffects": "none-observed",
+  "sessionRef": "owned ae-a8n sessions only: conformance/real-run.mjs, conformance/mcp-real-run.mjs, devtools-cli execute project.open; each launched its own AE 2026 instance (installDir-pinned, /Applications/Adobe After Effects 2026) and closed with unsavedChanges=refuse after restoring saved state; no pre-existing AE instance or user project was touched. cli execute project.open reported supervision status unavailable (resolved ae-a8n 0.7.0 build does not export supervisionReport) \u2014 recorded honestly, not a lane failure. No other After Effects install (including the user's running AE 2027 instances and the ~/.ae-a8n-verify copy) was contacted."
+ },
+ "dimensions": {
+  "script": "PASS",
+  "transport": "PASS",
+  "ownership": "PASS",
+  "timeout": "PASS",
+  "undo": "PASS"
+ },
+ "recordedAt": "2026-12-03T14:40:00.000Z"
+}

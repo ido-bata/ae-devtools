@@ -1,0 +1,50 @@
+{
+  "schema": "ae-devtools.cli.run/v1",
+  "runId": "run-2026-12-03T14-32-02-238Z-439f04e4",
+  "command": "execute",
+  "sourceSha": "40ee504bf2375d5d49a45ed804d8a3562db391e0",
+  "sourceDirty": false,
+  "opId": "project.open",
+  "requestId": "req-run-2026-12-03T14-32-02-238Z-439f04e4-project.open",
+  "session": {
+    "aeVersion": "26.5.3x9",
+    "ownership": "owned",
+    "aeA8nHead": "0.7.0",
+    "kind": "a8n",
+    "evidenceLevel": "verified on real host (macOS)",
+    "policy": null
+  },
+  "at": "2026-12-03T14:32:21.032Z",
+  "result": {
+    "requestId": "req-run-2026-12-03T14-32-02-238Z-439f04e4-project.open",
+    "operationId": "project.open",
+    "outcome": "COMPLETED",
+    "requestState": "ACKED",
+    "mayHaveMutated": true,
+    "result": {
+      "ok": true,
+      "project": "/tmp/run-033/real/Conformance-Disposable.aep"
+    },
+    "contractOutcome": "completed",
+    "retry": "quarantine",
+    "opId": "project.open",
+    "mutating": true,
+    "destructive": true
+  },
+  "outcome": "COMPLETED",
+  "supervision": {
+    "status": "unavailable",
+    "source": "unsupported",
+    "reason": "the resolved ae-a8n build does not export supervisionReport; supervision reads require ae-a8n >= 0.7.0 (or a --ae-a8n-root build providing the supervision contract)",
+    "stateFile": "/var/folders/1l/fmlzfnk57zndv1pxwwkw6xrc0000gn/T/a8n-transport-rv6uW0/a8n-session/supervision.json",
+    "nextActions": null,
+    "readAt": "2026-12-03T14:32:24.353Z"
+  },
+  "evidenceFile": "/tmp/run-033/cli-project-open.json",
+  "cleanup": {
+    "attempted": true,
+    "ok": true,
+    "error": null,
+    "quit": null
+  }
+}
