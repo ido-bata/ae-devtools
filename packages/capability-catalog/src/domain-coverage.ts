@@ -3,7 +3,7 @@
  *
  * A *domain* is a spec-level grouping of catalog scripting symbols (e.g.
  * "project/items/comps/layers" for #15, "animation/effects/render" for
- * #16). Domain definitions live in `specs/ae-capability-coverage/domains/`
+ * #16). Domain definitions live in `specs/domains/`
  * as data; this module projects the committed manifest onto them so every
  * in-scope symbol stays visible — implemented or not — and uncovered
  * symbols are listed explicitly rather than dropped (CAP032, FR-13).
@@ -12,7 +12,7 @@
  * never implies an adapter exists.
  */
 
-import { fr05State, FR05_STATES, type Fr05State } from "./evidence.ts";
+import { fr05State, FR05_STATES, type Fr05State } from "./acceptance/evidence.ts";
 import {
   IMPLEMENTATION_AXES,
   VERIFICATION_AXES,

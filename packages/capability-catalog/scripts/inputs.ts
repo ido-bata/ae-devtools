@@ -7,13 +7,13 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { importScripting, parseRealHostClaims, type RealHostClaims } from "../src/import-scripting.ts";
+import { importScripting, parseRealHostClaims, type RealHostClaims } from "../src/ingest/import-scripting.ts";
 import {
   buildScriptingIndex,
   importSemanticOperations,
   importToolOperations,
-} from "../src/import-tools.ts";
-import { importSdkAggregate, type SdkAggregateImport } from "../src/import-sdk.ts";
+} from "../src/ingest/import-tools.ts";
+import { importSdkAggregate, type SdkAggregateImport } from "../src/ingest/import-sdk.ts";
 import type { ImportedSource } from "../src/schema.ts";
 
 export const REPO_ROOT = resolve(import.meta.dir, "../../..");
@@ -24,7 +24,7 @@ export const INPUT_PATHS = {
   scriptingLock: "inventories/scripting/sources.lock.json",
   toolsOperations: "inventories/tools/generated/operations.json",
   toolsSemantics: "inventories/tools/generated/semantics.json",
-  toolsSnapshot: "inventories/tools/snapshot/tools.json",
+  toolsSnapshot: "inventories/tools/snapshot.json",
   sdkAggregate: "inventories/sdk/generated/aggregate.json",
   sdkProvenance: "inventories/sdk/generated/provenance.json",
 } as const;
@@ -38,7 +38,7 @@ function sha256(relativePath: string): string {
 }
 
 /**
- * real-host-claims.json is schema-validated and every evidence ref must
+ * real-claims.json is schema-validated and every evidence ref must
  * resolve to a committed conformance run directory containing
  * record.json (Issue #230). A claim pointing at a missing or renamed
  * run is a generation error — fail closed, never cast-and-hope.
@@ -55,7 +55,7 @@ function loadRealHostClaims(): RealHostClaims | undefined {
       const ref = ev?.ref;
       if (typeof ref !== "string") continue; // shape check already reported
       const recordPath = join(REPO_ROOT, ref, "record.json");
-      if (!ref.startsWith("packages/capability-catalog/evidence/conformance/") || !existsSync(recordPath)) {
+      if (!ref.startsWith("docs/evidence/conformance/") || !existsSync(recordPath)) {
         throw new Error(
           `real-host claim '${id}'/${os} ref '${ref}' does not resolve to an evidence/conformance/<runId>/record.json`,
         );
@@ -73,8 +73,8 @@ export type RepoInputs = {
   files: Record<string, string>;
 };
 
-const ADAPTER_CLAIMS_PATH = "packages/ae-devtools-cli/scripting-adapters/generated/coverage-claims.json";
-const REAL_HOST_CLAIMS_PATH = "packages/capability-catalog/real-host-claims.json";
+const ADAPTER_CLAIMS_PATH = "packages/ae-devtools-cli/scripting-adapters/coverage-claims.json";
+const REAL_HOST_CLAIMS_PATH = "packages/capability-catalog/real-claims.json";
 
 export function loadRepoInputs(): RepoInputs {
   const realHostClaims = loadRealHostClaims();

@@ -10,14 +10,14 @@
  *                                        bundled — the host does NOT provide it)
  *   <out>/js/main.js
  *   <out>/js/csinterface-wrapper.js   (copied verbatim from templates/)
- *   <out>/jsx/host.jsx                (ES3 ExtendScript sample the panel
+ *   <out>/host.jsx                (ES3 ExtendScript sample the panel
  *                                        can evalScript; subset-linted by
  *                                        devkit.mjs validate)
  *
  * Node >= 22, zero dependencies, no network, no AE. The generated tree is
  * a *development target fixture*: generating it is automated-test-level
  * evidence only. Loading it into After Effects is a separate gated
- * procedure (see LOAD-PROOF.md) and stays UNVERIFIED until an owned AE
+ * procedure (see docs/LOAD-PROOF.md) and stays UNVERIFIED until an owned AE
  * session produces the recorded evidence.
  *
  * Usage:
@@ -39,7 +39,7 @@
  *
  * Exit codes: 0 ok, 2 usage/validation error, 3 output refused.
  */
-import { mkdir, readdir, readFile, writeFile, copyFile, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -186,10 +186,10 @@ export async function scaffold(args) {
     // Official CEP_12.x CSInterface.js, bundled per the CEP cookbook
     // ("include these JavaScript files in your HTML extension").
     ["CSInterface.js", await readFile(join(TEMPLATES, "CSInterface.js"), "utf8")],
-    ["js/main.js", await renderTemplate("js/main.js.tmpl", vars)],
-    ["js/csinterface-wrapper.js", await readFile(join(TEMPLATES, "js/csinterface-wrapper.js"), "utf8")],
+    ["js/main.js", await renderTemplate("main.js.tmpl", vars)],
+    ["js/csinterface-wrapper.js", await readFile(join(TEMPLATES, "csinterface-wrapper.js"), "utf8")],
     // ES3 ExtendScript sample host script (copied verbatim).
-    ["jsx/host.jsx", await readFile(join(TEMPLATES, "jsx/host.jsx"), "utf8")],
+    ["host.jsx", await readFile(join(TEMPLATES, "host.jsx"), "utf8")],
   ];
 
   for (const [rel, content] of files) {
@@ -203,14 +203,14 @@ export async function scaffold(args) {
   return out;
 }
 
-import { isMainEntry } from "../devtools-cli/is-main-entry.mjs";
+import { isMainEntry } from "../core/main-entry.mjs";
 const isMain = isMainEntry(import.meta.url);
 if (isMain) {
   try {
     const args = validate(parseArgs(process.argv.slice(2)));
     const out = await scaffold(args);
     console.log(`scaffolded CEP extension "${args.id}" v${args.version} -> ${out}`);
-    console.log("next: see LOAD-PROOF.md for the gated real-AE load procedure (UNVERIFIED until run).");
+    console.log("next: see docs/LOAD-PROOF.md for the gated real-AE load procedure (UNVERIFIED until run).");
   } catch (err) {
     console.error(`error: ${err.message}`);
     process.exit(err.exitCode ?? 1);

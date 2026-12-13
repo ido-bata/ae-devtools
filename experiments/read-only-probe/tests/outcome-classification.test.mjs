@@ -1,7 +1,7 @@
 /**
  * outcome-classification tests — CAP023 mapping table pinned as tests.
  *
- * Uses probe.mjs against a fake responder for COMPLETED/REFUSED and a
+ * Uses client.mjs against a fake responder for COMPLETED/REFUSED and a
  * silent channel for UNKNOWN + BLOCKED.
  * Evidence level: automated-test (fake responder, no AE).
  */
@@ -13,9 +13,9 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import {
   makeChannel, fakeResponder, cleanup, TOKEN,
-} from "./helpers.mjs";
+} from "./fake-channel.mjs";
 
-const probe = join(import.meta.dirname, "..", "probe.mjs");
+const probe = join(import.meta.dirname, "..", "client.mjs");
 
 /** spawn (NOT spawnSync): the fake responder runs on this loop while the
  *  child runs, so the loop must stay alive. */

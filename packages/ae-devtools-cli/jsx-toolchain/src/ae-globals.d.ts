@@ -64,7 +64,7 @@ declare const $: {
 // shared/global.d.ts / Adobe JavaScript Tools Guide).
 declare function alert(message: string, title?: string, errorIcon?: boolean): void;
 declare function confirm(message: string, noAsDefault?: boolean, title?: string): boolean;
-declare function prompt(prompt: string, default_?: string, title?: string): string | null;
+declare function prompt(prompt: string, defaultValue?: string, title?: string): string | null;
 
 interface AeProject {
   name: string;

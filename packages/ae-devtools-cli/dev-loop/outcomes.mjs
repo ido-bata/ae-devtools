@@ -4,7 +4,7 @@
  * Single implementation of the failure-detection vocabulary shared by
  * every dev-loop consumer (CLI diagnostics block, MCP isError,
  * VSCode Problems-panel collector). Before this module the same
- * normalization existed only inside devtools-cli/diagnostics.mjs
+ * normalization existed only inside core/diagnostics.mjs
  * (Issue #127) and the MCP/VSCode surfaces re-implemented a weaker
  * version that missed adapter-level failures — a false-green path.
  *

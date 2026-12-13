@@ -8,7 +8,7 @@
  *     ExecutionEnvironment + DispatchInfoList), not the pre-CEP5
  *     attribute form;
  *   - generated manifest is validated against the vendored official
- *     XSD (schema/ExtensionManifest_v_7_0.xsd) via xmllint when
+ *     XSD (ExtensionManifest_v_7_0.xsd) via xmllint when
  *     available;
  *   - main.js must not call app.version() (it is an attribute);
  *   - evalScript callback contract is a single result string with the
@@ -27,7 +27,7 @@ import { lintJsxEs3Subset } from "../validate.mjs";
 
 const HERE = fileURLToPath(new URL("..", import.meta.url));
 const SCAFFOLD = join(HERE, "scaffold.mjs");
-const XSD = join(HERE, "schema", "ExtensionManifest_v_7_0.xsd");
+const XSD = join(HERE, "templates", "ExtensionManifest_v_7_0.xsd");
 
 async function tmp() {
   return mkdtemp(join(tmpdir(), "cep-scaffold-"));
@@ -55,7 +55,7 @@ test("generates the expected tree with substituted values", async () => {
       "CSInterface.js",
       "js/main.js",
       "js/csinterface-wrapper.js",
-      "jsx/host.jsx",
+      "host.jsx",
     ]) {
       assert.equal((await stat(join(out, rel))).isFile(), true, rel);
     }
@@ -99,11 +99,11 @@ test("generates the expected tree with substituted values", async () => {
     assert.match(main, /intentional error probe|intentional-error/);
     assert.ok(!main.includes("{{"), "no unexpanded placeholders in main.js");
 
-    // jsx/host.jsx is the ES3 ExtendScript sample; it must stay inside
+    // host.jsx is the ES3 ExtendScript sample; it must stay inside
     // the documented ES3 subset that devkit validate enforces. Use the
     // validator's own rule set (lintJsxEs3Subset) rather than a
     // re-implemented subset that could drift from it.
-    const hostJsxRaw = await readFile(join(out, "jsx/host.jsx"), "utf8");
+    const hostJsxRaw = await readFile(join(out, "host.jsx"), "utf8");
     assert.ok(!hostJsxRaw.includes("{{"), "no unexpanded placeholders in host.jsx");
     assert.deepEqual(lintJsxEs3Subset(hostJsxRaw), [],
       "generated host.jsx must pass the ES3 subset lint");
@@ -211,10 +211,14 @@ test("csinterface-wrapper.js, CSInterface.js and host.jsx are copied byte-identi
   const dir = await tmp();
   try {
     const out = await scaffold({ ...BASE, out: join(dir, "panel") });
-    for (const rel of ["js/csinterface-wrapper.js", "CSInterface.js", "jsx/host.jsx"]) {
-      const generated = await readFile(join(out, rel), "utf8");
-      const template = await readFile(join(HERE, "templates", rel), "utf8");
-      assert.equal(generated, template, rel);
+    for (const [outRel, tplRel] of [
+      ["js/csinterface-wrapper.js", "csinterface-wrapper.js"],
+      ["CSInterface.js", "CSInterface.js"],
+      ["host.jsx", "host.jsx"],
+    ]) {
+      const generated = await readFile(join(out, outRel), "utf8");
+      const template = await readFile(join(HERE, "templates", tplRel), "utf8");
+      assert.equal(generated, template, outRel);
     }
   } finally {
     await rm(dir, { recursive: true, force: true });

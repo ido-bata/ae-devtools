@@ -52,20 +52,20 @@ const PROBE_CPP = join(
    `implemented` claims reconcile against the UNION of probe.cpp and
    every intake module's call sites. */
 const INTAKE_SOURCES = [
-  "native_intake.cpp",
-  "native_support.cpp",
-  "native_state.cpp",
-  "native_suites.cpp",
-  "native_request.cpp",
-  "native_registry.cpp",
-  "native_identity.cpp",
-  "native_ops.cpp",
-].map((f) =>
-  join(HERE, `../../../experiments/native-sdk/minimal-plugin/src/${f}`),
+  ["channel", "native_intake.cpp"],
+  ["primitives", "native_support.cpp"],
+  ["channel", "native_state.cpp"],
+  ["dispatch", "native_suites.cpp"],
+  ["channel", "native_request.cpp"],
+  ["channel", "native_registry.cpp"],
+  ["dispatch", "native_identity.cpp"],
+  ["dispatch", "native_ops.cpp"],
+].map(([dir, f]) =>
+  join(HERE, `../../../experiments/native-sdk/minimal-plugin/src/${dir}/${f}`),
 );
 const REGISTRY_CPP = join(
   HERE,
-  "../../../experiments/native-sdk/minimal-plugin/src/native_registry.cpp",
+  "../../../experiments/native-sdk/minimal-plugin/src/channel/native_registry.cpp",
 );
 
 /** probe.cpp local variable → SDK suite struct name (registry `suite`). */

@@ -67,7 +67,7 @@
 3. `research/05-security.md` の Unverified リスト / `research/03-state-events.md` の不確実項目との整合を確認し、必要なら `docs/architecture/research/corrections-*` を新規起こして修正案を提示
 4. 変更が ADR-0001 §Decision に矛盾する場合は該当 Decision を「Status: Proposed」のまま保ち、 §Status の gating を更新してから promote to Accepted を再評価
 
-## `node-server/server.js` の token 認証が期待通り動かない
+## `node-server/main.js` の token 認証が期待通り動かない
 
 **症状**: 正しい token を渡しているのに 401 が返る、または wrong token が 200 になる。
 
@@ -75,7 +75,7 @@
 
 1. `AE_BRIDGE_TOKEN` 環境変数が server 起動 shell に export されているか確認（子プロセスへの伝播忘れが多い）
 2. `crypto.timingSafeEqual` の length 短絡が効いていないか（research 05 §Mitigations の length leakage）。両側を SHA-256 等で固定長化してから比較する
-3. header name が `X-AE-Bridge-Token` と一致しているか（case-sensitive）。server.js と client の header を揃える
+3. header name が `X-AE-Bridge-Token` と一致しているか（case-sensitive）。main.js と client の header を揃える
 4. curl の `-H` オプションが shell 展開されて token が空になっていないか
 
 ## AE panel が `Window > Extensions` に出てこない
@@ -112,5 +112,5 @@
 2. merge を revert（`git revert -m 1 <merge_sha>` または `gh pr` 経由）
 3. `main` が壊れていないか `git log main --oneline` で確認
 4. 影響範囲（tag / release / downstream branch）を洗い出し
-5. [`docs/architecture/decisions/ADR-0012-release-merge-authorization.md`](./architecture/decisions/ADR-0012-release-merge-authorization.md) 該当条項をレビューし、root cause を記録
+5. [`docs/adr/ADR-0012-release-merge-authorization.md`](./adr/ADR-0012-release-merge-authorization.md) 該当条項をレビューし、root cause を記録
 6. related Issue を起こし再発防止策を ADR / Skill に反映

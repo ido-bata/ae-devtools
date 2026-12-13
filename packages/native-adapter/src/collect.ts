@@ -5,7 +5,7 @@
  * emitted by `experiments/native-sdk/minimal-plugin/src/probe.cpp`
  * through `AEGP_WriteToDebugLog`) into `ae-devtools/native-probe-result/v1`
  * records, one per attributed execution segment, per the contract in
- * `specs/ae-capability-coverage/contracts/native-probe-result.md`.
+ * `specs/contracts/native-probe-result.md`.
  *
  * SCOPE: fake/mock level only. This parses TEXT — it does not contact
  * AE, does not prove any value was observed on a real host, and its
@@ -101,24 +101,13 @@ function parseOpLine(line: string): { call: ProbeCallRecord; overflow: boolean }
   return { call, overflow: false };
 }
 
-/** `<label>: <utf8|status>` mem-handle line → [label, value, statusToken?]. */
-function parseMemHandleLine(line: string): { label: string; value?: string; status?: string } | null {
-  const idx = line.indexOf(": ");
-  if (idx <= 0) return null;
-  const label = line.slice(0, idx);
-  const value = line.slice(idx + 2);
-  const status = MEM_HANDLE_STATUSES[value];
-  if (status !== undefined) return { label, status };
-  return { label, value };
-}
-
 type Exec = {
   kind: "registration" | "probe-run" | "tick";
   reason?: ProbeRunReason;
   ended: boolean; // probe.end observed
   calls: ProbeCallRecord[];
   diagnostics: string[];
-  environment: ProbeResult["environment"];
+  "environment": ProbeResult["environment"];
   projects: Map<number, ProbeProject>;
   projectCount?: number;
   renderQueue?: ProbeRenderQueue;
@@ -132,7 +121,7 @@ function newExec(kind: Exec["kind"]): Exec {
     ended: false,
     calls: [],
     diagnostics: [],
-    environment: {},
+    "environment": {},
     projects: new Map(),
     recordsWellFormed: true,
   };
@@ -162,19 +151,19 @@ function applyObservedLine(exec: Exec, line: string): boolean {
   let m: RegExpExecArray | null;
 
   if ((m = /^driver\.pluginInitVersion=(\S+)$/.exec(line))) {
-    exec.environment.driverPluginInitVersion = m[1];
+    exec["environment"].driverPluginInitVersion = m[1];
     return true;
   }
   if ((m = /^driver\.implementationVersion=(\S+)$/.exec(line))) {
-    exec.environment.driverImplementationVersion = m[1];
+    exec["environment"].driverImplementationVersion = m[1];
     return true;
   }
   if ((m = /^host\.suppressInteractiveUI=([01])$/.exec(line))) {
-    exec.environment.suppressInteractiveUI = m[1] === "1";
+    exec["environment"].suppressInteractiveUI = m[1] === "1";
     return true;
   }
   if ((m = /^host\.isActivated=([01])$/.exec(line))) {
-    exec.environment.hostIsActivated = m[1] === "1";
+    exec["environment"].hostIsActivated = m[1] === "1";
     return true;
   }
   if ((m = /^app\.numProjects=(\d+)$/.exec(line))) {
@@ -323,7 +312,7 @@ function finalize(exec: Exec, ordinal: number, supplied: CollectSupplied): Probe
   if (exec.projects.size > 0) observed.push("projects");
   if (exec.projectCount !== undefined) observed.push("projectCount");
   if (exec.renderQueue !== undefined) observed.push("renderQueue");
-  if (Object.keys(exec.environment).length > 0) observed.push("environment");
+  if (Object.keys(exec["environment"]).length > 0) observed.push("environment");
 
   const result: ProbeResult = {
     schema: PROBE_RESULT_SCHEMA,
@@ -333,7 +322,7 @@ function finalize(exec: Exec, ordinal: number, supplied: CollectSupplied): Probe
       supplied: ["plugin", "evidence"],
     },
     plugin: supplied.plugin,
-    environment: exec.environment,
+    "environment": exec["environment"],
     execution: {
       ordinal,
       kind: exec.kind,

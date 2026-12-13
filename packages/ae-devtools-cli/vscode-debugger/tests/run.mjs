@@ -57,7 +57,7 @@ t("malformed fields fail closed", () => {
 t("launch-only property on attach is an error", () => {
   const d = validateLaunchJson({
     version: "0.2.0",
-    configurations: [{ type: "extendscript-debug", request: "attach", name: "x", script: "/tmp/a.jsx" }],
+    "configurations": [{ type: "extendscript-debug", request: "attach", name: "x", script: "/tmp/a.jsx" }],
   });
   assert.ok(d.some((x) => x.code === "launch-only-on-attach"));
 });
@@ -65,7 +65,7 @@ t("launch-only property on attach is an error", () => {
 t("unknown property is an error", () => {
   const d = validateLaunchJson({
     version: "0.2.0",
-    configurations: [{ type: "extendscript-debug", request: "attach", name: "x", bogusProp: 1 }],
+    "configurations": [{ type: "extendscript-debug", request: "attach", name: "x", bogusProp: 1 }],
   });
   assert.ok(d.some((x) => x.code === "unknown-property"));
 });
@@ -73,7 +73,7 @@ t("unknown property is an error", () => {
 t("attach without hostAppSpecifier warns (unpinned)", () => {
   const d = validateLaunchJson({
     version: "0.2.0",
-    configurations: [{ type: "extendscript-debug", request: "attach", name: "x" }],
+    "configurations": [{ type: "extendscript-debug", request: "attach", name: "x" }],
   });
   assert.equal(hasErrors(d), false);
   assert.ok(d.some((x) => x.code === "attach-unpinned" && x.severity === "warning"));
@@ -100,24 +100,24 @@ t("writeLaunchJson creates .vscode/launch.json", () => {
     assert.equal(r.merged, false);
     const doc = JSON.parse(readFileSync(r.path, "utf8"));
     assert.equal(doc.version, "0.2.0");
-    assert.equal(doc.configurations.length, 1);
-    assert.equal(doc.configurations[0].request, "attach");
+    assert.equal(doc["configurations"].length, 1);
+    assert.equal(doc["configurations"][0].request, "attach");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 t("writeLaunchJson merges without clobbering foreign configs", () => {
   const dir = mkdtempSync(join(tmpdir(), "vscode-debug-"));
   try {
-    const foreign = { version: "0.2.0", configurations: [{ type: "node", request: "launch", name: "mine" }] };
+    const foreign = { version: "0.2.0", "configurations": [{ type: "node", request: "launch", name: "mine" }] };
     mkdirSync(join(dir, ".vscode"), { recursive: true });
     writeFileSync(join(dir, ".vscode", "launch.json"), JSON.stringify(foreign));
     const c = buildAttachConfig({ hostAppSpecifier: "aftereffects-27.0" });
     const r = writeLaunchJson(dir, c);
     assert.equal(r.merged, true);
     const doc = JSON.parse(readFileSync(r.path, "utf8"));
-    assert.equal(doc.configurations.length, 2);
-    assert.ok(doc.configurations.some((x) => x.name === "mine"));
-    assert.ok(doc.configurations.some((x) => x.name === DEFAULT_NAME));
+    assert.equal(doc["configurations"].length, 2);
+    assert.ok(doc["configurations"].some((x) => x.name === "mine"));
+    assert.ok(doc["configurations"].some((x) => x.name === DEFAULT_NAME));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -129,8 +129,8 @@ t("writeLaunchJson replaces our own config on re-run (idempotent)", () => {
     const c2 = buildAttachConfig({ hostAppSpecifier: "aftereffects-26.0", name: DEFAULT_NAME });
     writeLaunchJson(dir, c2);
     const doc = JSON.parse(readFileSync(join(dir, ".vscode", "launch.json"), "utf8"));
-    assert.equal(doc.configurations.length, 1);
-    assert.equal(doc.configurations[0].hostAppSpecifier, "aftereffects-26.0");
+    assert.equal(doc["configurations"].length, 1);
+    assert.equal(doc["configurations"][0].hostAppSpecifier, "aftereffects-26.0");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -203,8 +203,8 @@ t("writeLaunchJson preserves comments, trailing commas, and // inside strings", 
     assert.ok(text.includes("http://localhost:9229//not-a-comment"), text);
     const { value: doc, errors } = parseJsonc(text);
     assert.equal(errors.length, 0, JSON.stringify(errors));
-    assert.equal(doc.configurations.length, 2);
-    assert.equal(doc.configurations[0].url, "http://localhost:9229//not-a-comment");
+    assert.equal(doc["configurations"].length, 2);
+    assert.equal(doc["configurations"][0].url, "http://localhost:9229//not-a-comment");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -218,8 +218,8 @@ t("writeLaunchJson replaces only our config, keeps foreign entry untouched", () 
     writeLaunchJson(dir, c2);
     const after = readFileSync(join(dir, ".vscode", "launch.json"), "utf8");
     const doc = JSON.parse(after);
-    assert.equal(doc.configurations.length, 1);
-    assert.equal(doc.configurations[0].hostAppSpecifier, "aftereffects-26.0");
+    assert.equal(doc["configurations"].length, 1);
+    assert.equal(doc["configurations"][0].hostAppSpecifier, "aftereffects-26.0");
     // file stayed strict-JSON-compatible and minimal-diff
     assert.ok(after.includes('"request": "attach"'));
     assert.ok(before.length > 0);
@@ -235,7 +235,7 @@ t("writeLaunchJson handles a launch.json with no configurations array", () => {
     writeLaunchJson(dir, c);
     const { value: doc, errors } = parseJsonc(readFileSync(join(dir, ".vscode", "launch.json"), "utf8"));
     assert.equal(errors.length, 0);
-    assert.equal(doc.configurations.length, 1);
+    assert.equal(doc["configurations"].length, 1);
     assert.ok(readFileSync(join(dir, ".vscode", "launch.json"), "utf8").includes("// minimal"));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

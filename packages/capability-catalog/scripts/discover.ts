@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { REPO_ROOT, loadRepoInputs } from "./inputs.ts";
 import { buildDiscoveryHandshake } from "../src/discover.ts";
-import { parseReleaseScope } from "../src/release-gate.ts";
+import { parseReleaseScope } from "../src/acceptance/release-gate.ts";
 
 const inputs = loadRepoInputs();
 const catalogBytes = readFileSync(

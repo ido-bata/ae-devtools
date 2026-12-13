@@ -8,9 +8,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { importScripting } from "../src/import-scripting.ts";
-import { importSemanticOperations, importToolOperations } from "../src/import-tools.ts";
-import { importSdkAggregate } from "../src/import-sdk.ts";
+import { importScripting } from "../src/ingest/import-scripting.ts";
+import { importSemanticOperations, importToolOperations } from "../src/ingest/import-tools.ts";
+import { importSdkAggregate } from "../src/ingest/import-sdk.ts";
 import {
   buildCoverageReport,
   groupPercentages,
@@ -35,7 +35,7 @@ const scripting = importScripting({
 });
 const operations = load<ToolsInput["operations"]>("inventories/tools/generated/operations.json");
 const semanticsFile = load<SemanticInput["semantics"]>("inventories/tools/generated/semantics.json");
-const snapshot = load<ToolsInput["snapshot"]>("inventories/tools/snapshot/tools.json");
+const snapshot = load<ToolsInput["snapshot"]>("inventories/tools/snapshot.json");
 const tools = importToolOperations({ operations, snapshot });
 const semantics = importSemanticOperations({ semantics: semanticsFile, operations, snapshot });
 const sdk = importSdkAggregate({

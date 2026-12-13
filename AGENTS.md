@@ -19,7 +19,7 @@ AI コーディングエージェント、およびこのリポジトリで作�
 - **secret handling / security advisory intake**: [`docs/security.md`](docs/security.md)
 - **durable checkpoint / recovery algorithm**: [`docs/recovery.md`](docs/recovery.md)
 - **discovery & first-runner 起点**: [`docs/onboarding.md`](docs/onboarding.md)
-- **ADR（長期的意思決定の canonical source）**: [`docs/architecture/decisions/`](docs/architecture/decisions/)
+- **ADR（長期的意思決定の canonical source）**: [`docs/adr/`](docs/adr/)
 - **Agent Skill（progressive disclosure）**: [`skills/`](skills/)
 - **GitHub Issue（durable ticket / dependency SoT）**: https://github.com/ido-bata/ae-devtools/issues
 - **GitHub Pull Requests（review / integration surface）**: https://github.com/ido-bata/ae-devtools/pulls
@@ -118,10 +118,10 @@ Canonical source / pointer:
 
 - canonical source/work SoT / dependency: [`docs/development.md`](docs/development.md) §Source / work State of Truth
 - weekly release workflow: [`docs/development.md`](docs/development.md) §Weekly release sprint + [`docs/release.md`](docs/release.md)
-- recovery model / parent-child recovery: [`docs/recovery.md`](docs/recovery.md) + [`docs/architecture/decisions/ADR-0004-recovery-checkpoint-model.md`](docs/architecture/decisions/ADR-0004-recovery-checkpoint-model.md)
+- recovery model / parent-child recovery: [`docs/recovery.md`](docs/recovery.md) + [`docs/adr/ADR-0004-recovery-checkpoint-model.md`](docs/adr/ADR-0004-recovery-checkpoint-model.md)
 - quality / verification / security profile: [`docs/security.md`](docs/security.md) + [`docs/development.md`](docs/development.md) §Quality profile
-- external side effect / idempotency / explicit user authorization: [`docs/release.md`](docs/release.md) §Release PR merge authorization + [`docs/architecture/decisions/ADR-0012-release-merge-authorization.md`](docs/architecture/decisions/ADR-0012-release-merge-authorization.md)
-- Linear profile を release planning control plane として併用するかどうか: [`docs/architecture/decisions/ADR-0014-linear-profile.md`](docs/architecture/decisions/ADR-0014-linear-profile.md)（既定は GitHub Projects のみ。採用時のみ併用）
+- external side effect / idempotency / explicit user authorization: [`docs/release.md`](docs/release.md) §Release PR merge authorization + [`docs/adr/ADR-0012-release-merge-authorization.md`](docs/adr/ADR-0012-release-merge-authorization.md)
+- Linear profile を release planning control plane として併用するかどうか: [`docs/adr/ADR-0014-linear-profile.md`](docs/adr/ADR-0014-linear-profile.md)（既定は GitHub Projects のみ。採用時のみ併用）
 
 ### このリポジトリへの calibration
 
@@ -145,7 +145,7 @@ ae-devtools は vision.md で「現時点で未確定な事項」を多数記録
 
 同一 level で矛盾する場合は、**より specific かつ新しい canonical source** を優先する。old implementation や migration 途中の多数派が新しい canonical design / policy を上書きしてはいけない。
 
-本節の順序が project canonical であり、`engineering-decisions` Skill が示す一般的な precedence はこれを refine する handbook として扱う（Skill 側の level 配列をそのまま project の順位として適用しない）。Skill file 内の bare `ADR-NNNN` 参照は配布元 project-init の番号であり、本リポジトリの ADR とは別体系（`skills/dispatch-index.md` §Upstream reference の読み方）。
+本節の順序が project canonical であり、`engineering-decisions` Skill が示す一般的な precedence はこれを refine する handbook として扱う（Skill 側の level 配列をそのまま project の順位として適用しない）。Skill file 内の bare `ADR-NNNN` 参照は配布元 aude-skills の番号であり、本リポジトリの ADR とは別体系（`skills/dispatch-index.md` §Upstream reference の読み方）。
 
 ### 自明な判断を user に返さない
 
@@ -270,6 +270,15 @@ known_issues
 - WIP / recursion / cost budget を Supervisor が所有
 - 同一 ticket branch へ複数 generation が同時 push する運用を禁止
 
+### Native debug admission（必須）
+
+実機 After Effects の launch / attach / native GUI debug・検証 route は `debug-execution` Skill（hard-timeout contract）に従う。等価な CLI/API/headless を優先し、native GUI は qualified backend のみ。
+
+- 全実機入口は `dev-loop/session-open.mjs` の単一境界を通る。`a8n` / `a8n-attached` kind は launch 前に `core/debug-admission.mjs` が `debug-routes.json` を ae-a8n の RouteGate（`dist/admission/`、release-0-8.0+ または `--ae-a8n-root` checkout）で評価する。未資格 route・gate 不在は **launch 前に BLOCKED**（fail-closed）。
+- route record・入口一覧・deny fixture・未資格 route の現状は [`docs/debug-execution.md`](docs/debug-execution.md) と [`packages/ae-devtools-cli/debug-routes.json`](packages/ae-devtools-cli/debug-routes.json) が正本。
+- 非標準 GUI・生 OS 入力・activation・clipboard・権限付与は、方法・対象・時間・scope を限定した現在の interaction に対する明示認可が必要。過去の証跡・release gate・製品 permit は認可の代替にならない。
+- 独立 deadline enforcer・非逸脱 containment・zero residual の独立確認は ae-a8n admission に委譲し、この repo で独自の GUI injection / daemon / timeout 機構を重複実装しない。
+
 ## 14. recovery model
 
 AI agent recovery は「同じ conversation を resume できること」に依存させない。native session / thread / subagent resume は **高速経路** として利用してよいが、**canonical path は fresh agent が durable project state から reconstruct すること**。
@@ -343,7 +352,7 @@ Git 外の操作（release PR merge / tag / deploy / publish / notification 等�
 - Agent は release-wide verification 完了 + release gate green + ready-to-merge 状態まで進めた時点で **ready-to-merge で停止** し、現在の head SHA / required checks / outstanding review conversations を report する
 - authorization 取得のための追加質問を行わない（permission 確認は user 側の発火に委ねる）
 
-これは破壊的・不可逆な操作を user の明示的手続に委ねるための境界である。詳細と例外は [`docs/architecture/decisions/ADR-0012-release-merge-authorization.md`](docs/architecture/decisions/ADR-0012-release-merge-authorization.md) と [`docs/release.md`](docs/release.md) §Release PR merge authorization を参照。
+これは破壊的・不可逆な操作を user の明示的手続に委ねるための境界である。詳細と例外は [`docs/adr/ADR-0012-release-merge-authorization.md`](docs/adr/ADR-0012-release-merge-authorization.md) と [`docs/release.md`](docs/release.md) §Release PR merge authorization を参照。
 
 ## 16. source / docs / GitHub language policy
 
@@ -395,16 +404,16 @@ branch 名は Issue 番号または release version だけを表し、説明責�
 
 ### Architecture & governance ADRs
 
-- [`ADR-0001-runtime-bridge.md`](docs/architecture/ADR-0001-runtime-bridge.md) — Runtime Bridge Architecture（status: Proposed）
-- [`ADR-0002-governance-reconciliation.md`](docs/architecture/decisions/ADR-0002-governance-reconciliation.md) — 2026-09-18 init policy の適用記録
-- [`ADR-0003-weekly-release-sprint.md`](docs/architecture/decisions/ADR-0003-weekly-release-sprint.md) — weekly release sprint / branch naming / Draft PR / stack / release PR
-- [`ADR-0004-recovery-checkpoint-model.md`](docs/architecture/decisions/ADR-0004-recovery-checkpoint-model.md) — durable checkpoint / soft-hard / recovery algorithm
-- [`ADR-0012-release-merge-authorization.md`](docs/architecture/decisions/ADR-0012-release-merge-authorization.md) — explicit user authorization for release PR merge
-- [`ADR-0005-ae-execution-boundaries-and-cross-repo-ownership.md`](docs/architecture/decisions/ADR-0005-ae-execution-boundaries-and-cross-repo-ownership.md) — AE execution boundaries / cross-repo ownership
-- [`ADR-0014-linear-profile.md`](docs/architecture/decisions/ADR-0014-linear-profile.md) — Linear profile（任意採用時）の併用契約
-- [`ADR-0015-deliverable-unit-release-cadence.md`](docs/architecture/decisions/ADR-0015-deliverable-unit-release-cadence.md) — deliverable-unit release cadence
-- [`ADR-0016-session-open-and-fake-host-boundary.md`](docs/architecture/decisions/ADR-0016-session-open-and-fake-host-boundary.md) — session open / fake-host boundary
-- [`ADR-0017-evidence-source-binding.md`](docs/architecture/decisions/ADR-0017-evidence-source-binding.md) — real-host evidence sourceSha binding（bound vs informational）
+- [`ADR-0001-runtime-bridge.md`](docs/adr/ADR-0001-runtime-bridge.md) — Runtime Bridge Architecture（status: Proposed）
+- [`ADR-0002-governance-reconciliation.md`](docs/adr/ADR-0002-governance-reconciliation.md) — 2026-09-18 init policy の適用記録
+- [`ADR-0003-weekly-release-sprint.md`](docs/adr/ADR-0003-weekly-release-sprint.md) — weekly release sprint / branch naming / Draft PR / stack / release PR
+- [`ADR-0004-recovery-checkpoint-model.md`](docs/adr/ADR-0004-recovery-checkpoint-model.md) — durable checkpoint / soft-hard / recovery algorithm
+- [`ADR-0012-release-merge-authorization.md`](docs/adr/ADR-0012-release-merge-authorization.md) — explicit user authorization for release PR merge
+- [`ADR-0005-ae-execution-boundaries-and-cross-repo-ownership.md`](docs/adr/ADR-0005-ae-execution-boundaries-and-cross-repo-ownership.md) — AE execution boundaries / cross-repo ownership
+- [`ADR-0014-linear-profile.md`](docs/adr/ADR-0014-linear-profile.md) — Linear profile（任意採用時）の併用契約
+- [`ADR-0015-deliverable-unit-release-cadence.md`](docs/adr/ADR-0015-deliverable-unit-release-cadence.md) — deliverable-unit release cadence
+- [`ADR-0016-session-open-and-fake-host-boundary.md`](docs/adr/ADR-0016-session-open-and-fake-host-boundary.md) — session open / fake-host boundary
+- [`ADR-0017-evidence-source-binding.md`](docs/adr/ADR-0017-evidence-source-binding.md) — real-host evidence sourceSha binding（bound vs informational）
 
 ### docs / onboarding
 
@@ -420,7 +429,7 @@ branch 名は Issue 番号または release version だけを表し、説明責�
 
 ### Skills（progressive disclosure）
 
-- [`skills/`](skills/) — `rebuildup/project-init` から vendor した Skill 群。`skills-lock.json` が source / content hash を記録し、各 Skill は本文を読み直さず必要時のみ activate する。sync 手順は `skills/dispatch-index.md` を参照
+- [`skills/`](skills/) — `rebuildup/aude-skills` から vendor した Skill 群。`skills-lock.json` が source / content hash を記録し、各 Skill は本文を読み直さず必要時のみ activate する。sync 手順は `skills/dispatch-index.md` を参照
 - [`skills/dispatch-index.md`](skills/dispatch-index.md) — entrypoint / taxonomy / upstream reference の読み方
 
 ### 標準 Skill（標準的な役割分担。`skills/` 配下の SKILL 名称の mapping。詳細は `skills/dispatch-index.md`）
@@ -439,14 +448,13 @@ branch 名は Issue 番号または release version だけを表し、説明責�
 - `correctness-assurance` — 正しい答えを作る前提 / 不変条件・事前/事後条件 / 型・静的解析・runtime assertion / プロパティ・差分・review
 - `policy-evaluation` — execution profile / cold review / deterministic vs latent eval / context-budget model / regression guard
 - `design-refinement` — 実装前 evidence-first design / unknown 分解 / scope-risk 調整 / trade-off documentation
+- `debug-execution` — native/GUI debug・検証 route の bounded 選択と hard-timeout contract
 - `writing-discipline` — reader-oriented writing / 作業 context から独立した artifact への再構成 / Select-Compose-Reread pipeline
 - `interaction-discipline` — agent ownership / blocker presentation / one-question escalation / tangent defer / persistent prose routing
 - `code-naming` — symbol / file / directory の命名・レビュー・rename 判断
 - `idea-discovery` — 既存の延長ではない新規アイデア・設計原理の探索
 - `skill-selection` — 必要能力の判定と Skill 導入・採否の記録
-- `linear-release-control` — Linear を optional release planning / health / portfolio control plane として使う契約（採用時のみ）
 - `herdr-runtime` — Herdr を使う場合の Supervisor/session Practice（採用時のみ）
-- `orca-frontend` — Orca を使う場合の worktree / agent terminal frontend（採用時のみ）
 - `supervisor-boundary` — Supervisor / Worker の権限分離が必要な場合の境界 contract（採用時のみ）
 - `system-quality` — 要求保存・全体再構成・既知アンチケース排除・改善関係の検証と旧構造撤去
 - `worktree-workflow` — Worktrunk を WSL/Linux の worktree 操作 layer として使う契約 / branch base / port allocation

@@ -47,7 +47,7 @@ function adapterHello(overrides: Partial<AdapterHello> = {}): AdapterHello {
     adapterId: "fixture-adapter",
     adapterVersion: "0.0.0",
     protocolVersion: { ...ADAPTER_PROTOCOL_VERSION },
-    sdkRelease: { identifier: "26.5", distribution: "macos" },
+    sdkRelease: { "identifier": "26.5", distribution: "macos" },
     requiredOperations: [],
     ...overrides,
   };
@@ -59,7 +59,7 @@ function hostHello(overrides: Partial<HostHello> = {}): HostHello {
     schema: ADAPTER_SCHEMA,
     hostId: "fixture-host",
     protocolVersion: { ...ADAPTER_PROTOCOL_VERSION },
-    sdkRelease: { identifier: "26.5", distribution: "macos" },
+    sdkRelease: { "identifier": "26.5", distribution: "macos" },
     operations: {
       [OP]: { state: "implemented-unverified" },
     },
@@ -123,8 +123,8 @@ describe("negotiate — fail closed", () => {
 
   test("SDK release mismatch refuses — identifier and distribution both checked", () => {
     for (const sdkRelease of [
-      { identifier: "27.0", distribution: "macos" },
-      { identifier: "26.5", distribution: "windows" },
+      { "identifier": "27.0", distribution: "macos" },
+      { "identifier": "26.5", distribution: "windows" },
     ]) {
       const result = negotiate(adapterHello(), hostHello({ sdkRelease }));
       expect(result).toMatchObject({ status: "refused", reason: "sdk-release-mismatch" });
@@ -273,14 +273,14 @@ describe("class-level dispatchable claims are rejected", () => {
 
 describe("hostHelloFromMatrix — per-operation states, classes reporting-only", () => {
   const matrixRelease = {
-    identifier: MATRIX.release.identifier,
+    "identifier": MATRIX.release["identifier"],
     distribution: MATRIX.release.distribution,
   };
 
   test("advertises every registry operation with its derived state", () => {
     const host = hostHelloFromMatrix(MATRIX, { hostId: "matrix-host" });
     expect(host.sdkRelease).toEqual({
-      identifier: MATRIX.release.identifier,
+      "identifier": MATRIX.release["identifier"],
       distribution: MATRIX.release.distribution,
     });
     expect(Object.keys(host.operations).sort()).toEqual(

@@ -91,9 +91,9 @@ test("available capabilities are advertised with honest proof levels", () => {
   const res = discovery();
   assert.ok(res.availableCapabilities.length > 0);
   // verified-real-host is legitimate only for the capabilities named in
-  // real-host-claims.json — the conformance gate re-verifies the record.
+  // real-claims.json — the conformance gate re-verifies the record.
   const claims = JSON.parse(
-    readFileSync(join(REPO_ROOT, "packages/capability-catalog/real-host-claims.json"), "utf8"),
+    readFileSync(join(REPO_ROOT, "packages/capability-catalog/real-claims.json"), "utf8"),
   ) as { claims: Record<string, unknown> };
   const claimedIds = new Set(Object.keys(claims.claims));
   for (const cap of res.availableCapabilities) {

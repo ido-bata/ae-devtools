@@ -20,7 +20,7 @@ import {
 } from "../diagnostics.mjs";
 import { makeDiagnosticsRecord } from "../../diagnostics/schema.mjs";
 import { createController } from "../controller.mjs";
-import { openFakeSession } from "../../devtools-cli/fake-session.mjs";
+import { openFakeSession } from "../../core/fake-session.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SINGLE_DIR = join(HERE, "..", "..", "diagnostics", "tests", "fixtures", "single");

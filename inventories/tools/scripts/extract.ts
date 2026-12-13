@@ -6,7 +6,7 @@
  * of truth for what gets written; main() commits it to generated/ + snapshot/
  * and verify.ts re-renders it for the byte-identity check.
  *
- * Caps: CAP001 discovery record + tool registry (snapshot/tools.json),
+ * Caps: CAP001 discovery record + tool registry (snapshot.json),
  * CAP002 operation rows (generated/operations.json),
  * CAP003 semantic normalization + gap matrix (generated/semantics.json),
  * CAP004 refresh procedure (generated/discovery.json).
@@ -57,7 +57,7 @@ export const DISCOVERY: DiscoveryRecord = {
     'gh search repos "after effects mcp" --limit 30 (2026-11-12)',
     "ae-devtools docs/architecture/research/ (existing research)",
     "ae-a8n ADR-0001 (BenZed/after-effects citation)",
-    "specs/ae-capability-coverage/research.md §4 parity discovery protocol (read from branch 6)",
+    "specs/research.md §4 parity discovery protocol (read from branch 6)",
   ],
 };
 
@@ -74,7 +74,7 @@ export const NOT_EXAMINED: { repo: string; reason: string }[] = [
 export const REFRESH_PROCEDURE: RefreshStep[] = [
   {
     step: 1,
-    action: "Re-run the discovery search and diff the candidate set against snapshot/tools.json + NOT_EXAMINED.",
+    action: "Re-run the discovery search and diff the candidate set against snapshot.json + NOT_EXAMINED.",
     command: 'gh search repos "after effects mcp" --limit 30 --json fullName,license,updatedAt,stargazersCount',
   },
   {
@@ -137,7 +137,7 @@ export function buildToolRecords(operations: OperationRow[] = []): ToolRecord[] 
     if (def.notes) record.notes = def.notes;
     if (rows.length === 0) {
       record.status = "claimed/unverifiable";
-      record.notes = `${record.notes ? `${record.notes} ` : ""}このパスでは行を抽出していない (adapters/${def.extraction}.ts 未実装または対象外); source-verified ではない`;
+      record.notes = `${record.notes ? `${record.notes} ` : ""}このパスでは行を抽出していない (adapters/<group>/${def.extraction}.ts 未実装または対象外); source-verified ではない`;
     }
     if (root.kind === "clone") {
       const head = gitHead(root.root);
@@ -185,17 +185,17 @@ export function countAccess(rows: OperationRow[]): AccessCounts {
 
 /** One adapter module per tool; each exports extract(): OperationRow[]. */
 const ADAPTERS = [
-  "./adapters/ae-a8n.ts",
-  "./adapters/ae-devtools.ts",
-  "./adapters/benzed.ts",
-  "./adapters/ishu86.ts",
-  "./adapters/heroicswan.ts",
-  "./adapters/dakkshin-family.ts",
-  "./adapters/23d1.ts",
-  "./adapters/junkdoge.ts",
-  "./adapters/volksrat.ts",
-  "./adapters/engineroom.ts",
-  "./adapters/layernote.ts",
+  "./adapters/first-party/ae-a8n.ts",
+  "./adapters/first-party/ae-devtools.ts",
+  "./adapters/community/benzed.ts",
+  "./adapters/community/ishu86.ts",
+  "./adapters/community/heroicswan.ts",
+  "./adapters/community/dakkshin-family.ts",
+  "./adapters/community/23d1.ts",
+  "./adapters/community/junkdoge.ts",
+  "./adapters/community/volksrat.ts",
+  "./adapters/community/engineroom.ts",
+  "./adapters/community/layernote.ts",
 ] as const;
 
 export async function runAdapters(): Promise<OperationRow[]> {
@@ -227,7 +227,7 @@ export async function renderOutputs(): Promise<Map<string, string>> {
   const { tools, operations, semantics } = await extractAll();
   const out = new Map<string, string>();
   out.set(
-    "snapshot/tools.json",
+    "snapshot.json",
     toJson({ observedAt: OBSERVED_AT, tools, notExamined: NOT_EXAMINED }),
   );
   out.set(
@@ -250,7 +250,7 @@ export async function main(): Promise<void> {
     counts: AccessCounts;
     operations: OperationRow[];
   };
-  const toolsOut = JSON.parse(outputs.get("snapshot/tools.json") ?? '{"tools":[]}') as {
+  const toolsOut = JSON.parse(outputs.get("snapshot.json") ?? '{"tools":[]}') as {
     tools: ToolRecord[];
   };
   const examined = toolsOut.tools.filter((t) => t.status === "source-verified").length;

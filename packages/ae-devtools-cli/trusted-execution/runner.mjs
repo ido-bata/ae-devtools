@@ -61,7 +61,7 @@ import { classifyWriteResult, toContractOutcome } from "./outcomes.mjs";
 import { retryDecision } from "./mutation-guard.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const CODEC_PATH = join(HERE, "codec", "trusted-codec.js");
+const CODEC_PATH = join(HERE, "codec.js");
 
 /** Default cap on script source size (bytes of UTF-8). */
 export const MAX_SOURCE_BYTES = 256 * 1024;
@@ -117,8 +117,8 @@ function blocked(stage, reason, detail, extra = {}) {
  * untouched so downstream diagnostics see host-reported positions only.
  */
 function normalizeReply(reply) {
-  if (reply == null || typeof reply !== "object") return reply;
-  if (reply.error != null && typeof reply.error === "object") {
+  if (reply === null || reply === undefined || typeof reply !== "object") return reply;
+  if (reply.error !== null && reply.error !== undefined && typeof reply.error === "object") {
     const inner = reply.error.aeError ?? reply.error;
     return { ...reply, error: inner };
   }
@@ -131,7 +131,7 @@ function normalizeReply(reply) {
  *               Receives the codec-serialized envelope; returns the raw
  *               reply text, or null on transport-level failure.
  *   codec     — TrustedCodec-compatible {stringify,parse}; default loads
- *               codec/trusted-codec.js via node:vm.
+ *               codec.js via node:vm.
  *   deadlineMs— per-dispatch deadline (default DEFAULT_DEADLINE_MS).
  *   dispatchStore — optional createDispatchStore() instance for
  *               cross-instance dedup/quarantine (Issue #255). When
@@ -384,7 +384,7 @@ export function createJsxRunner({ transport, codec, deadlineMs, dispatchStore } 
     }
 
     // Host-reported error fields pass through for diagnostics (#37).
-    if (classified.error != null && typeof classified.error === "object") {
+    if (classified.error !== null && classified.error !== undefined && typeof classified.error === "object") {
       out.error = {
         name: typeof classified.error.name === "string" ? classified.error.name : null,
         message: typeof classified.error.message === "string" ? classified.error.message : null,

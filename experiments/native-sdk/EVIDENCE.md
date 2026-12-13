@@ -101,7 +101,7 @@ all at fake-host level only. No intake result promotes any registry
 operation; `verifiedOnRealHost`/`externalDispatchVerified` remain
 false pending the #223 authorized real-host session (Slice C).
 
-Slice B adds a cross-process fake E2E (`test/e2e_channel.ts` +
+Slice B adds a cross-process fake E2E (`test/channel-driver.ts` +
 `probe_test --channel-server`): a contract-shaped client writes
 `inbox/<id>.request.json`, the real entry/idle/intake path against
 FakeHost claims, validates, executes `AEGP_GetNumProjects`, and

@@ -16,7 +16,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { validateLaunchJson, hasErrors, HOST_APP_SPECIFIER_RE, DEBUG_TYPE, SCHEMA } from "./schema.mjs";
+import { validateLaunchJson, hasErrors, HOST_APP_SPECIFIER_RE, DEBUG_TYPE } from "./schema.mjs";
 import { upsertLaunchConfig } from "./jsonc.mjs";
 
 export const DEFAULT_NAME = "Attach to After Effects (ae-devtools)";
@@ -45,7 +45,7 @@ export function buildAttachConfig({
   };
   // Self-check: the generator must never emit a config its own
   // validator rejects.
-  const diags = validateLaunchJson({ version: "0.2.0", configurations: [config] });
+  const diags = validateLaunchJson({ version: "0.2.0", "configurations": [config] });
   if (hasErrors(diags)) {
     throw new Error(`generated config failed self-validation: ${JSON.stringify(diags)}`);
   }

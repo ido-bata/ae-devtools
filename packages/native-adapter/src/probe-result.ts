@@ -37,7 +37,7 @@
  *
  * Normative description (emission grammar, completeness definition,
  * per-operation evidence, promotion criteria):
- * specs/ae-capability-coverage/contracts/native-probe-result.md
+ * specs/contracts/native-probe-result.md
  */
 
 export const PROBE_RESULT_SCHEMA = "ae-devtools/native-probe-result/v1" as const;
@@ -204,10 +204,10 @@ export type ProbeResult = {
   plugin: {
     name: string;
     entryPoint: string;
-    sdkRelease: { identifier: string; distribution: string };
+    sdkRelease: { "identifier": string; distribution: string };
   };
   /** OBSERVED — `driver.*` / `host.*` lines (err==0 getters only). */
-  environment: {
+  "environment": {
     driverPluginInitVersion?: string;
     driverImplementationVersion?: string;
     suppressInteractiveUI?: boolean;
@@ -331,7 +331,7 @@ export function validateProbeResult(value: unknown): string[] {
     // observed/inferred confusion this contract exists to prevent.
     const declared = new Set(all);
     const populated: Array<[string, boolean]> = [
-      ["environment", isRecord(value.environment) && Object.keys(value.environment).length > 0],
+      ["environment", isRecord(value["environment"]) && Object.keys(value["environment"]).length > 0],
       ["execution.kind", isRecord(value.execution)],
       ["execution.reason", isRecord(value.execution) && value.execution.reason !== undefined],
       ["calls", Array.isArray(value.calls) && value.calls.length > 0],
@@ -357,14 +357,14 @@ export function validateProbeResult(value: unknown): string[] {
   if (!isRecord(value.plugin) || !isNonEmptyString(value.plugin.name) ||
       !isNonEmptyString(value.plugin.entryPoint) ||
       !isRecord(value.plugin.sdkRelease) ||
-      !isNonEmptyString(value.plugin.sdkRelease.identifier) ||
+      !isNonEmptyString(value.plugin.sdkRelease["identifier"]) ||
       !isNonEmptyString(value.plugin.sdkRelease.distribution)) {
     errors.push("plugin identity/sdkRelease is missing or malformed");
   }
-  if (!isRecord(value.environment)) {
+  if (!isRecord(value["environment"])) {
     errors.push("environment is missing or not an object");
   } else {
-    const env = value.environment;
+    const env = value["environment"];
     if (env.driverPluginInitVersion !== undefined && !isString(env.driverPluginInitVersion)) {
       errors.push("environment.driverPluginInitVersion must be a string");
     }

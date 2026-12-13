@@ -89,10 +89,10 @@ export function versionPlausible(specVersion, appVersion) {
 export function evaluatePreflight({ specifier = null, installedApps = [], aeProcesses = [], ownedPid = null } = {}) {
   const reasons = [];
   const checks = {};
-  const parsed = specifier == null ? null : parseSpecifier(specifier);
+  const parsed = specifier === null || specifier === undefined ? null : parseSpecifier(specifier);
 
   // --- specifier format + install plausibility ---
-  if (specifier != null && !parsed) {
+  if (specifier !== null && specifier !== undefined && !parsed) {
     reasons.push(`hostAppSpecifier ${JSON.stringify(specifier)} fails the documented 'appname-x.y' shape`);
     checks.specifier = { status: "invalid", detail: specifier };
   } else if (parsed) {
@@ -125,7 +125,7 @@ export function evaluatePreflight({ specifier = null, installedApps = [], aeProc
   // --- running instances ---
   checks.instances = { count: aeProcesses.length, pids: aeProcesses.map((p) => p.pid) };
   let ownedAttested = false;
-  if (ownedPid != null) {
+  if (ownedPid !== null && ownedPid !== undefined) {
     const hit = aeProcesses.find((p) => p.pid === ownedPid);
     if (hit) {
       ownedAttested = true;

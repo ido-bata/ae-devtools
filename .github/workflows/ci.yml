@@ -1,7 +1,7 @@
 name: ci
 
 # Automated verification for ticket PRs. The only other workflow
-# (release-source-check.yml) fires on PRs into `main`; ticket PRs target
+# (release-source.yml) fires on PRs into `main`; ticket PRs target
 # release-x-y-z branches and previously ran no checks at all.
 #
 # Each job detects whether its surface exists on the head tree and skips
@@ -66,7 +66,7 @@ jobs:
           # tree AND the script itself — probing only the lock file
           # would fail with MODULE_NOT_FOUND/ENOENT on a partial head
           # instead of skipping cleanly (Issue #246).
-          if [ -f skills-lock.json ] && [ -f scripts/verify-skills-lock.mjs ] && [ -d skills ]; then
+          if [ -f skills-lock.json ] && [ -f scripts/verify-skills.mjs ] && [ -d skills ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
@@ -77,7 +77,7 @@ jobs:
         with:
           node-version: "22"
       - if: steps.detect.outputs.present == 'true'
-        run: node scripts/verify-skills-lock.mjs
+        run: node scripts/verify-skills.mjs
 
   capability-catalog:
     name: capability-catalog (bun test / typecheck / verify)
@@ -86,7 +86,7 @@ jobs:
     steps:
       # Ticket-stage verify only: manifest/domain-coverage freshness + drift
       # gate. The candidate-bound conformance gate runs at the release stage
-      # in release-source-check.yml (`bun run conformance-gate`), so this job
+      # in release-source.yml (`bun run conformance-gate`), so this job
       # does not need full history.
       - uses: actions/checkout@v7
       - name: Detect package
@@ -183,14 +183,14 @@ jobs:
       # and falls back to fetching Adobe helpx when they are absent — the
       # CDN 403s CI runners, so this is an explicit, annotated skip where
       # the cache is not provisioned (never silent; Issue #231). ALL
-      # payload keys declared in scripts/sources.ts are required — a
+      # payload keys declared in scripts/acquire/sources.ts are required — a
       # partial cache would run verify and fail on the missing payloads
       # (Issue #246).
       - if: steps.detect.outputs.scripting == 'true'
         working-directory: inventories/scripting
         run: |
           missing=""
-          for k in $(grep -oE 'key: "[^"]+"' scripts/sources.ts | sed -E 's/key: "([^"]+)"/\1/'); do
+          for k in $(grep -oE 'key: "[^"]+"' scripts/acquire/sources.ts | sed -E 's/key: "([^"]+)"/\1/'); do
             [ -f ".cache/$k.payload" ] || missing="$missing $k"
           done
           if [ -z "$missing" ]; then
@@ -231,7 +231,7 @@ jobs:
           node-version: "22"
       - if: steps.detect.outputs.sdk == 'true'
         run: |
-          bun test inventories/sdk/scripts/extract-sdk-inventory.test.ts
+          bun test inventories/sdk/scripts/extract-inventory.test.ts
           node --test inventories/sdk/scripts/coverage-matrix.test.mjs
 
   read-only-probe:
@@ -314,7 +314,11 @@ jobs:
           # Discover suites from the filesystem — a hardcoded list here
           # and in package.json "test" would drift, letting a new suite
           # silently never run in CI (Issue #232).
-          for runner in packages/ae-devtools-cli/*/tests/run.mjs; do
+          # jsx-toolchain keeps its runner at the package root
+          # (run-tests.mjs): a tests/ dir holding only that file trips
+          # the single-child-directory rule, so the glob covers both
+          # layouts (Issue #470).
+          for runner in packages/ae-devtools-cli/*/tests/run.mjs packages/ae-devtools-cli/*/run-tests.mjs; do
             [ -f "$runner" ] || continue
             d=$(echo "$runner" | cut -d/ -f3)
             ran=$((ran + 1))
@@ -337,12 +341,12 @@ jobs:
       - if: steps.detect.outputs.present == 'true'
         run: |
           node packages/ae-devtools-cli/scripting-adapters/scripts/coverage-claims.mjs
-          # gen-ae-types reads inventories/scripting/generated/symbols.json
+          # gen-types reads inventories/scripting/generated/symbols.json
           # which lives outside this job's detected surface — skip with a
           # notice on a head that carries the CLI package but not the
           # inventory (Issue #246).
           if [ -f inventories/scripting/generated/symbols.json ]; then
-            node packages/ae-devtools-cli/jsx-toolchain/src/gen-ae-types.mjs
+            node packages/ae-devtools-cli/jsx-toolchain/src/gen-types.mjs
           else
             echo "::notice::ae-api.d.ts freshness check skipped: inventories/scripting/generated/symbols.json not on this head"
           fi
@@ -350,10 +354,10 @@ jobs:
           # fail too — plain `git diff` only sees tracked modifications
           # (Issue #246).
           git add -A -- \
-            packages/ae-devtools-cli/scripting-adapters/generated/coverage-claims.json \
+            packages/ae-devtools-cli/scripting-adapters/coverage-claims.json \
             packages/ae-devtools-cli/jsx-toolchain/src/ae-api.d.ts
           git diff --cached --exit-code -- \
-            packages/ae-devtools-cli/scripting-adapters/generated/coverage-claims.json \
+            packages/ae-devtools-cli/scripting-adapters/coverage-claims.json \
             packages/ae-devtools-cli/jsx-toolchain/src/ae-api.d.ts
 
   cep-panel-contract:

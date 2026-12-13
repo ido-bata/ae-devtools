@@ -11,7 +11,7 @@ CLI use. It adds no dispatch path and no permission path of its own:
   `no-position`/`no-map`/`unmapped` handling (positions are never
   fabricated), and collectors for execute outcomes
   (`fromAeError`/`fromTransportOutcome`) and agent-loop reports.
-- `extension.mjs` — activation entry; adapts `vscode` UI (input boxes,
+- `activate.mjs` — activation entry; adapts `vscode` UI (input boxes,
   modal confirms, information messages) to the controller's injected
   `ui` surface, and publishes diagnostics plans to the Problems panel.
 - `package.json` — VSCode extension manifest (`main`, `engines`,
@@ -91,7 +91,7 @@ npm run package:vsix -- --out dist/ae-devtools.vsix
 `scripts/package-vsix.mjs` assembles a stage tree containing the npm
 `files` set, the production `node_modules`, and this directory's
 manifest rewritten so `main` resolves to
-`./vscode-extension/extension.mjs`, then runs `vsce package` on it.
+`./vscode-extension/activate.mjs`, then runs `vsce package` on it.
 Tests and recorded evidence are stripped from the bundle.
 `vscode-extension/tests/package-vsix.test.mjs` fails if a relative
 import reachable from the extension entry would not resolve inside the

@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "routes": [
+    {
+      "id": "devtools-session-fake",
+      "platform": "any",
+      "backend": "fake-host",
+      "version": "any",
+      "entrypoint": "packages/ae-devtools-cli/dev-loop/session-open.mjs openSession(kind=\"fake\")",
+      "owner": "ae-devtools",
+      "scope": [
+        "in-process fake AE host — agent-loop, scripting-adapters, eval fake backend, MCP/CLI/VSCode default session"
+      ],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "not-applicable: no OS process",
+      "tmpRoot": ".tmp",
+      "postcondition": "fake host state assertions",
+      "evidence": "automated test suite (fake/mock only)",
+      "qualification": "qualified"
+    },
+    {
+      "id": "devtools-session-owned-ae",
+      "platform": "any",
+      "backend": "ae-bridge",
+      "version": "any",
+      "entrypoint": "packages/ae-devtools-cli/dev-loop/session-open.mjs openSession(kind=\"a8n\")",
+      "owner": "ae-devtools",
+      "scope": [
+        "owned After Effects launch via ae-a8n transport",
+        "CLI dev-loop session surface",
+        "MCP server ae_* tools (lazy session open, incl. conformance/mcp-real.mjs and mcp-server/real-run.mjs drivers)",
+        "VSCode extension session surface via mcp-server/session.mjs",
+        "real-run drivers: a8n-transport/lifecycle/real-run.mjs, jsx-toolchain/real-run.mjs, conformance/real-run.mjs",
+        "eval backend a8n (eval/run.mjs --backend a8n)"
+      ],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "T/D unset — no independent deadline enforcer is wired into the session-open path; enforcement is delegated to the ae-a8n admission gate once qualified",
+      "tmpRoot": ".tmp",
+      "postcondition": "unset",
+      "evidence": "none — real-host qualification pending ae-a8n admission gate + enforceable containment (ae-a8n#636/#641)",
+      "qualification": "unqualified",
+      "blockedReason": "no enforceable non-escape containment or independent deadline enforcer covers this launch path; macOS host-native escape (setsid/launchd/XPC) is unproven and the resolved ae-a8n may not even provide the admission gate (npm pin 0.7.0 predates it). Route stays BLOCKED until a qualified ae-a8n supplies gate + containment and this record is re-qualified with real-host evidence"
+    },
+    {
+      "id": "devtools-session-attached-ae",
+      "platform": "any",
+      "backend": "ae-bridge",
+      "version": "any",
+      "entrypoint": "packages/ae-devtools-cli/dev-loop/session-open.mjs openSession(kind=\"a8n-attached\")",
+      "owner": "ae-devtools",
+      "scope": [
+        "attach to an already-running user-owned After Effects (read-only policy, Issue #366)"
+      ],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "T/D unset — attach path has no deadline enforcer",
+      "tmpRoot": ".tmp",
+      "postcondition": "unset",
+      "evidence": "none — attach path never exercised under the execution-boundary contract",
+      "qualification": "unqualified",
+      "blockedReason": "attaching to a user-owned AE instance cannot prove owned-resource containment or zero-residual closure; the hard-timeout contract requires an enforceable boundary around the attached target, which does not exist. Read-only policy limits mutation but does not qualify the route"
+    },
+    {
+      "id": "devtools-vscode-debug-attach",
+      "platform": "any",
+      "backend": "native-raw",
+      "version": "any",
+      "entrypoint": "packages/ae-devtools-cli/vscode-debugger/src/cli.mjs preflight + vscode-extension ae-devtools.debug.attach",
+      "owner": "ae-devtools",
+      "scope": [],
+      "allowlist": [],
+      "containment": "none",
+      "deadline": "none — no execution is launched by this surface today",
+      "tmpRoot": ".tmp",
+      "postcondition": "unset",
+      "evidence": "docs: real attach is UNVERIFIED by design (attach-only launch.json; no owned-session host run has exercised it)",
+      "qualification": "unknown",
+      "blockedReason": "the debugger attaches to a running AE extendscript-debug endpoint selected by family+version, not by owned PID; real attach has never been verified and the surface cannot prove it lands on an owned session. Any future attach attempt must route through a qualified owned-session boundary first"
+    }
+  ]
+}

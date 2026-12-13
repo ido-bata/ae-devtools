@@ -1,7 +1,7 @@
 # Pull Request
 
 > canonical PR metadata set. AGENTS.md §10, ADR-0003, ADR-0012 を前提に組み立てる。
-> 詳細は `docs/development.md` および `docs/architecture/decisions/` を参照。
+> 詳細は `docs/development.md` および `docs/adr/` を参照。
 
 ---
 
@@ -81,7 +81,7 @@
 
 ## 7. ADR / docs 整合
 
-- AGENTS.md / docs/ / docs/architecture/decisions/ のうち、 本 PR が更新する file 一覧
+- AGENTS.md / docs/ / docs/adr/ のうち、 本 PR が更新する file 一覧
 - AGENTS.md の dispatcher section から 新規 / 修正 file へ pointer が張ってある
 
 ---

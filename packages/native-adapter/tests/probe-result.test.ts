@@ -34,9 +34,9 @@ function validResult(): ProbeResult {
     plugin: {
       name: "ae-a8n NativeProbe",
       entryPoint: "AEProbePluginEntry",
-      sdkRelease: { identifier: "26.5", distribution: "macOS" },
+      sdkRelease: { "identifier": "26.5", distribution: "macOS" },
     },
-    environment: {
+    "environment": {
       driverPluginInitVersion: "13.29",
       driverImplementationVersion: "26.5.3",
       suppressInteractiveUI: false,
@@ -106,7 +106,7 @@ describe("validateProbeResult", () => {
         err: 0, status: "ok", fields: { value: "7" } },
     ];
     reg.projects = [];
-    reg.environment = {};
+    reg["environment"] = {};
     reg.outcome = "completed";
     delete reg.firstError;
     delete reg.diagnostics;

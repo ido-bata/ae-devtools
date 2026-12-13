@@ -57,7 +57,7 @@ experiments/native-sdk/
 │   ├── build.sh         # clang++ + Rez + codesign → NativeProbe.plugin
 │   ├── src/probe.cpp    # registration-only entry point + idle-hook read-only queries
 │   ├── ProbePiPL.r      # PiPL resource (Kind AEGx)
-│   ├── plugin-Info.plist
+│   ├── Info.plist
 │   └── test/            # mock-host unit tests (fake SPBasicSuite/AEGP, no AE)
 └── build/               # gitignored output (logs + derived data + .plugin bundles)
 ```
@@ -110,5 +110,5 @@ The SDK archive ships no license text; 29 of 70 headers carry an
 normal SDK use; **header-derived content is never committed** — this
 directory contains scripts, logs and findings only, plus our own
 original plug-in source (`minimal-plugin/src/probe.cpp`,
-`ProbePiPL.r`, `plugin-Info.plist`). SDK headers and sample sources are
+`ProbePiPL.r`, `Info.plist`). SDK headers and sample sources are
 used at build time only.

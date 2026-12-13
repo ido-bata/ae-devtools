@@ -1,0 +1,8 @@
+{
+  "class": "external-command",
+  "state": "inventory-only",
+  "symbols": 3750,
+  "implemented": false,
+  "verifiedOnRealHost": false,
+  "note": "Selector strings attributed from headers. No adapter, no real-host dispatch evidence."
+}

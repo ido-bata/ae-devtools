@@ -80,7 +80,7 @@ export function classifyWriteResult(input) {
   }
 
   // 2. Host replied.
-  if (reply != null) {
+  if (reply !== null && reply !== undefined) {
     if (reply.ok === true) {
       return {
         outcome: "COMPLETED",
@@ -89,7 +89,7 @@ export function classifyWriteResult(input) {
         result: reply.result ?? null,
       };
     }
-    if (reply.refusal != null) {
+    if (reply.refusal !== null && reply.refusal !== undefined) {
       return {
         outcome: "REFUSED",
         refusal: reply.refusal,
@@ -98,7 +98,7 @@ export function classifyWriteResult(input) {
         result: null,
       };
     }
-    if (reply.error != null) {
+    if (reply.error !== null && reply.error !== undefined) {
       return {
         outcome: "FAILED",
         error: reply.error,

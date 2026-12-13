@@ -29,7 +29,7 @@ export const COLLECTOR_STATUS = Object.freeze({
   }),
   "expression-error": Object.freeze({
     status: "pending-real-host",
-    reason: "AE expression error text surface (property.error / UI-only state) is unverified; fixture A2 in specs/ae-capability-coverage/fixtures/disposable-project-animation.md already reserves the case under CAP033",
+    reason: "AE expression error text surface (property.error / UI-only state) is unverified; fixture A2 in specs/fixtures/disposable-project-animation.md already reserves the case under CAP033",
     upstream: "#16 (CAP033), real-host probe needed",
   }),
   "panel-log": Object.freeze({

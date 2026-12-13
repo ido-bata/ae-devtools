@@ -3,7 +3,7 @@
   function greet(name) {
     return "hello " + name;
   }
-  var VERSION = "1.2.3";
+  const VERSION = "1.2.3";
 
   // lib/format.ts
   function formatReport(title, items) {
@@ -15,7 +15,7 @@
   }
 
   // main.ts
-  var msg = greet("ae") + " v" + VERSION;
-  var report = formatReport("probe", [msg, "second"]);
+  const msg = greet("ae") + " v" + VERSION;
+  const report = formatReport("probe", [msg, "second"]);
   $.global.__toolchainProject = report;
 })();

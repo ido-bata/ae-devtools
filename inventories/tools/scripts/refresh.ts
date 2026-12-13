@@ -12,7 +12,7 @@
  *   - prints the remaining steps (re-extract, verify, commit).
  *
  * Discovery delta (new repos from the search) is a human step: compare
- * `gh search repos "after effects mcp" ...` against snapshot/tools.json and
+ * `gh search repos "after effects mcp" ...` against snapshot.json and
  * snapshot's notExamined list, then follow README "更新手順".
  */
 

@@ -2,9 +2,9 @@
  * session-open.mjs — the single session-kind dispatch shared by every
  * dev-loop surface (Issue #183).
  *
- * Before this module, `devtools-cli/cli.mjs` and `mcp-server/session.mjs`
+ * Before this module, `core/cli.mjs` and `mcp-server/session.mjs`
  * each re-implemented the same decision: kind === "fake" → openFakeSession,
- * kind === "a8n" → existence-check a8n-transport/session.mjs, dynamic-import
+ * kind === "a8n" → existence-check a8n-transport/lifecycle/session.mjs, dynamic-import
  * it, call openSliceSession, and map the slice session onto the common
  * {kind, evidenceLevel, runner, pin, close, meta} shape. Two copies meant
  * transport-missing handling and fallback semantics could drift per
@@ -22,11 +22,12 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { openFakeSession } from "../devtools-cli/fake-session.mjs";
-import { createGuiPanel } from "./gui-panel.mjs";
-import { createGuiWorkspace } from "./gui-workspace.mjs";
-import { createGuiEvidence } from "./gui-evidence.mjs";
-import { createGuiInput } from "./gui-input.mjs";
+import { openFakeSession } from "../core/fake-session.mjs";
+import { admitSessionRoute, SESSION_ROUTE_BY_KIND } from "../core/debug-admission.mjs";
+import { createGuiPanel } from "./gui/panel.mjs";
+import { createGuiWorkspace } from "./gui/workspace.mjs";
+import { createGuiEvidence } from "./gui/evidence.mjs";
+import { createGuiInput } from "./gui/input.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXP = join(HERE, "..");
@@ -43,6 +44,12 @@ const EXP = join(HERE, "..");
  *   `projectFile` is an a8n-attached-only open-project identity pin —
  *   the session refuses when the attached AE has a different (or no)
  *   project file open.
+ *   `admissionGate` is a debug-admission override for tests/embedding
+ *   ({admit(routeId, owner)}); production callers never pass it. Real-
+ *   host kinds (a8n, a8n-attached) are admitted through the execution
+ *   boundary BEFORE any transport import or launch (Issue #471) — an
+ *   unqualified route or a missing ae-a8n gate throws
+ *   DebugAdmissionError and no AE process is ever started.
  * @returns {Promise<object>} session shaped
  *   { kind, evidenceLevel, runner, pin, close, meta, slice, policy } —
  *   `slice` is the raw slice-session result (a8n kinds) or null (fake);
@@ -65,10 +72,14 @@ export async function openSession(kind = "fake", options = {}) {
     };
   }
   if (kind === "a8n-attached") {
+    await admitSessionRoute(SESSION_ROUTE_BY_KIND[kind], {
+      aeA8nRoot: typeof options.aeA8nRoot === "string" ? options.aeA8nRoot : undefined,
+      admissionGate: options.admissionGate,
+    });
     const tdir = join(EXP, "a8n-transport", "attached-session.mjs");
     if (!existsSync(tdir)) {
       const e = new Error(
-        "a8n-attached session requires packages/ae-devtools-cli/a8n-transport/attached-session.mjs (Issue #366)",
+        "a8n-attached session requires packages/ae-devtools-cli/a8n-transport/lifecycle/attached-session.mjs (Issue #366)",
       );
       e.code = "A8N_TRANSPORT_MISSING";
       throw e;
@@ -142,6 +153,10 @@ export async function openSession(kind = "fake", options = {}) {
     };
   }
   if (kind === "a8n") {
+    await admitSessionRoute(SESSION_ROUTE_BY_KIND[kind], {
+      aeA8nRoot: typeof options.aeA8nRoot === "string" ? options.aeA8nRoot : undefined,
+      admissionGate: options.admissionGate,
+    });
     const tdir = join(EXP, "a8n-transport", "session.mjs");
     if (!existsSync(tdir)) {
       const e = new Error(

@@ -21,12 +21,12 @@ import {
   collectPanelLogs,
   fromRenderItem,
 } from "../collectors.mjs";
-import { collectCrashEvidence } from "../../recovery-orchestrator/orchestrator.mjs";
+import { collectCrashEvidence } from "../../recovery-orchestrator/engine.mjs";
 import { validateDiagnosticsRecord } from "../schema.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PANEL_FIXTURE_DIR = join(HERE, "fixtures", "panel-logs");
-const PANEL_FIXTURE = join(PANEL_FIXTURE_DIR, "CEPHtmlEngine-fake-2026.log");
+const PANEL_FIXTURE = join(PANEL_FIXTURE_DIR, "CEPHtmlEngine-fake.log");
 
 // --- native-crash ---------------------------------------------------------
 

@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadCoverageMatrix, MATRIX_CLASSES, matrixClassRow } from "../src/matrix.ts";
-import { renderAllTemplates, renderKit } from "../src/templates.ts";
+import { kitDir, renderAllTemplates, renderKit } from "../src/templates.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PKG = join(HERE, "..");
@@ -27,7 +27,10 @@ describe("renderAllTemplates", () => {
   test("covers every coverage-matrix class", () => {
     const files = renderAllTemplates(MATRIX);
     expect(files.map((f) => f.path).sort()).toEqual(
-      MATRIX_CLASSES.map((f) => `templates/${f}/kit.md`).sort(),
+      MATRIX_CLASSES.flatMap((f) => [
+        `templates/${kitDir(f)}/kit.md`,
+        `templates/${kitDir(f)}/coverage.json`,
+      ]).sort(),
     );
     // And the matrix itself has a row for each class.
     for (const cls of MATRIX_CLASSES) {

@@ -12,12 +12,12 @@ import { DISPATCH_SCHEMA, validateDispatchResult } from "../src/dispatch.ts";
 
 /* Shared consent contract fixture (Issue #337). The SAME file is read
    by the C++ fake-host suite
-   (experiments/native-sdk/minimal-plugin/test/test_main.cpp via
+   (experiments/native-sdk/minimal-plugin/test/main.cpp via
    -DCONSENT_VECTORS_PATH) — divergence on either side is a contract
    bug. ae-a8n consumes it for consent issuance (ae-a8n#245). */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const FIXTURE_PATH = join(HERE, "fixtures", "native-consent-vectors.json");
+const FIXTURE_PATH = join(HERE, "consent-vectors.json");
 
 type CanonicalVector = {
   name: string;

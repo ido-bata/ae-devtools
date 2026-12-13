@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const probe = join(import.meta.dirname, "..", "probe.mjs");
+const probe = join(import.meta.dirname, "..", "client.mjs");
 
 test("prepare generates a parseable probe-start.jsx with substituted config", () => {
   const root = mkdtempSync(join(tmpdir(), "probe-prepare-"));
@@ -39,7 +39,7 @@ test("prepare generates a parseable probe-start.jsx with substituted config", ()
     assert.match(source, /var root = new Folder\("\/[^"]+"\);/);
     assert.match(source, /var token = "[a-f0-9]{64}";/);
     assert.match(source, /var channelId = "chan-[a-f0-9]{16}";/);
-    assert.match(source, /var expectedAeVersion = "26\.5";/);
+    assert.match(source, /var _expectedAeVersion = "26\.5";/);
     assert.equal(source.includes('Folder(""'), false);
     assert.equal(source.includes('= """'), false);
 

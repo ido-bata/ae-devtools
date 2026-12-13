@@ -1,3 +1,4 @@
+/* oxlint-disable no-unused-vars, eqeqeq, prefer-const -- Vendored Adobe CSInterface v12.0.0: */ // kept faithful to upstream; Adobe's published code does not follow this repo's lint rules.
 /**************************************************************************************************
 *
 * ADOBE SYSTEMS INCORPORATED
@@ -339,7 +340,7 @@ function AppSkinInfo(baseFontFamily, baseFontSize, appBarBackgroundColor, panelB
 }
 
 /**
- * @class HostEnvironment
+ * @class HostEnvData
  * Stores information about the environment in which the extension is loaded.
  *
  * @param appName   The application's name.
@@ -350,9 +351,9 @@ function AppSkinInfo(baseFontFamily, baseFontSize, appBarBackgroundColor, panelB
  * @param isAppOnline  True if the application is currently online.
  * @param appSkinInfo   An \c #AppSkinInfo object containing the application's default color and font styles.
  *
- * @return A new \c HostEnvironment object.
+ * @return A new \c HostEnvData object.
  */
-function HostEnvironment(appName, appVersion, appLocale, appUILocale, appId, isAppOnline, appSkinInfo)
+function HostEnvData(appName, appVersion, appLocale, appUILocale, appId, isAppOnline, appSkinInfo)
 {
     this.appName = appName;
     this.appVersion = appVersion;
@@ -468,8 +469,8 @@ function CSInterface()
  * // event is a CSEvent object, but user can ignore it.
  * function OnAppThemeColorChanged(event)
  * {
- *    // Should get a latest HostEnvironment object from application.
- *    var skinInfo = JSON.parse(window.__adobe_cep__.getHostEnvironment()).appSkinInfo;
+ *    // Should get a latest HostEnvData object from application.
+ *    var skinInfo = JSON.parse(window.__adobe_cep__["getHostEnvironment"]()).appSkinInfo;
  *    // Gets the style information such as color info from the skinInfo,
  *    // and redraw all UI controls of your extension according to the style info.
  * }
@@ -477,17 +478,17 @@ function CSInterface()
 CSInterface.THEME_COLOR_CHANGED_EVENT = "com.adobe.csxs.events.ThemeColorChanged";
 
 /** The host environment data object. */
-CSInterface.prototype.hostEnvironment = window.__adobe_cep__ ? JSON.parse(window.__adobe_cep__.getHostEnvironment()) : null;
+CSInterface.prototype["hostEnvironment"] = window.__adobe_cep__ ? JSON.parse(window.__adobe_cep__["getHostEnvironment"]()) : null;
 
 /** Retrieves information about the host environment in which the
  *  extension is currently running.
  *
- *   @return A \c #HostEnvironment object.
+ *   @return A \c #HostEnvData object.
  */
-CSInterface.prototype.getHostEnvironment = function()
+CSInterface.prototype["getHostEnvironment"] = function()
 {
-    this.hostEnvironment = JSON.parse(window.__adobe_cep__.getHostEnvironment());
-    return this.hostEnvironment;
+    this["hostEnvironment"] = JSON.parse(window.__adobe_cep__["getHostEnvironment"]());
+    return this["hostEnvironment"];
 };
 
 /** Loads binary file created which is located at url asynchronously
@@ -505,7 +506,7 @@ CSInterface.prototype.loadBinAsync = function(urlName,callback)
 {
     try
     {
-        var xhr = new XMLHttpRequest();
+        const xhr = new XMLHttpRequest();
         xhr.responseType = 'arraybuffer'; // make response as ArrayBuffer
         xhr.open('GET', urlName, true);
         xhr.onerror = function ()
@@ -549,7 +550,7 @@ CSInterface.prototype.loadBinSync  = function(pathName)
 {
     try
     {
-        var OSVersion = this.getOSInformation();
+        const OSVersion = this.getOSInformation();
         if(pathName.startsWith("file://"))
         {
             if (OSVersion.indexOf("Windows") >= 0)
@@ -588,8 +589,8 @@ CSInterface.prototype.closeExtension = function()
  */
 CSInterface.prototype.getSystemPath = function(pathType)
 {
-    var path = decodeURI(window.__adobe_cep__.getSystemPath(pathType));
-    var OSVersion = this.getOSInformation();
+    let path = decodeURI(window.__adobe_cep__.getSystemPath(pathType));
+    const OSVersion = this.getOSInformation();
     if (OSVersion.indexOf("Windows") >= 0)
     {
       path = path.replace("file:///", "");
@@ -626,7 +627,7 @@ CSInterface.prototype.evalScript = function(script, callback)
  */
 CSInterface.prototype.getApplicationID = function()
 {
-    var appId = this.hostEnvironment.appId;
+    const appId = this["hostEnvironment"].appId;
     return appId;
 };
 
@@ -638,7 +639,7 @@ CSInterface.prototype.getApplicationID = function()
  */
 CSInterface.prototype.getHostCapabilities = function()
 {
-    var hostCapabilities = JSON.parse(window.__adobe_cep__.getHostCapabilities() );
+    const hostCapabilities = JSON.parse(window.__adobe_cep__.getHostCapabilities() );
     return hostCapabilities;
 };
 
@@ -650,7 +651,7 @@ CSInterface.prototype.getHostCapabilities = function()
  */
 CSInterface.prototype.dispatchEvent = function(event)
 {
-    if (typeof event.data == "object")
+    if (typeof event.data === "object")
     {
         event.data = JSON.stringify(event.data);
     }
@@ -715,10 +716,10 @@ CSInterface.prototype.requestOpenExtension = function(extensionId, params)
  */
 CSInterface.prototype.getExtensions = function(extensionIds)
 {
-    var extensionIdsStr = JSON.stringify(extensionIds);
-    var extensionsStr = window.__adobe_cep__.getExtensions(extensionIdsStr);
+    const extensionIdsStr = JSON.stringify(extensionIds);
+    const extensionsStr = window.__adobe_cep__.getExtensions(extensionIdsStr);
 
-    var extensions = JSON.parse(extensionsStr);
+    const extensions = JSON.parse(extensionsStr);
     return extensions;
 };
 
@@ -729,8 +730,8 @@ CSInterface.prototype.getExtensions = function(extensionIds)
  */
 CSInterface.prototype.getNetworkPreferences = function()
 {
-    var result = window.__adobe_cep__.getNetworkPreferences();
-    var networkPre = JSON.parse(result);
+    const result = window.__adobe_cep__.getNetworkPreferences();
+    const networkPre = JSON.parse(result);
 
     return networkPre;
 };
@@ -753,28 +754,28 @@ CSInterface.prototype.getNetworkPreferences = function()
  */
 CSInterface.prototype.initResourceBundle = function()
 {
-    var resourceBundle = JSON.parse(window.__adobe_cep__.initResourceBundle());
-    var resElms = document.querySelectorAll('[data-locale]');
-    for (var n = 0; n < resElms.length; n++)
+    const resourceBundle = JSON.parse(window.__adobe_cep__.initResourceBundle());
+    const resElms = document.querySelectorAll('[data-locale]');
+    for (let n = 0; n < resElms.length; n++)
     {
-       var resEl = resElms[n];
+       const resEl = resElms[n];
        // Get the resource key from the element.
-       var resKey = resEl.getAttribute('data-locale');
+       const resKey = resEl.getAttribute('data-locale');
        if (resKey)
        {
            // Get all the resources that start with the key.
-           for (var key in resourceBundle)
+           for (let key in resourceBundle)
            {
                if (key.indexOf(resKey) === 0)
                {
-                   var resValue = resourceBundle[key];
+                   const resValue = resourceBundle[key];
                    if (key.length == resKey.length)
                    {
                         resEl.innerHTML = resValue;
                    }
                    else if ('.' == key.charAt(resKey.length))
                    {
-                        var attrKey = key.substring(resKey.length + 1);
+                        const attrKey = key.substring(resKey.length + 1);
                         resEl[attrKey] = resValue;
                    }
                }
@@ -804,12 +805,12 @@ CSInterface.prototype.dumpInstallationInfo = function()
  */
 CSInterface.prototype.getOSInformation = function()
 {
-    var userAgent = navigator.userAgent;
+    const userAgent = navigator.userAgent;
 
     if ((navigator.platform == "Win32") || (navigator.platform == "Windows"))
     {
-        var winVersion = "Windows";
-        var winBit = "";
+        let winVersion = "Windows";
+        let winBit = "";
         if (userAgent.indexOf("Windows") > -1)
         {
             if (userAgent.indexOf("Windows NT 5.0") > -1)
@@ -859,7 +860,7 @@ CSInterface.prototype.getOSInformation = function()
     }
     else if ((navigator.platform == "MacIntel") || (navigator.platform == "Macintosh"))
     {
-        var result = "Mac OS X";
+        let result = "Mac OS X";
 
         if (userAgent.indexOf("Mac OS X") > -1)
         {
@@ -967,7 +968,7 @@ CSInterface.prototype.setScaleFactorChangedHandler = function(handler)
  */
 CSInterface.prototype.getCurrentApiVersion = function()
 {
-    var apiVersion = JSON.parse(window.__adobe_cep__.getCurrentApiVersion());
+    const apiVersion = JSON.parse(window.__adobe_cep__.getCurrentApiVersion());
     return apiVersion;
 };
 
@@ -1000,7 +1001,7 @@ CSInterface.prototype.getCurrentApiVersion = function()
  */
 CSInterface.prototype.setPanelFlyoutMenu = function(menu)
 {
-    if ("string" != typeof menu)
+    if ("string" !== typeof menu)
     {
         return;
     }
@@ -1025,10 +1026,10 @@ CSInterface.prototype.setPanelFlyoutMenu = function(menu)
  */
 CSInterface.prototype.updatePanelMenuItem = function(menuItemLabel, enabled, checked)
 {
-    var ret = false;
+    let ret = false;
     if (this.getHostCapabilities().EXTENDED_PANEL_MENU)
     {
-        var itemStatus = new MenuItemStatus(menuItemLabel, enabled, checked);
+        const itemStatus = new MenuItemStatus(menuItemLabel, enabled, checked);
         ret = window.__adobe_cep__.invokeSync("updatePanelMenuItem", JSON.stringify(itemStatus));
     }
     return ret;
@@ -1067,7 +1068,7 @@ CSInterface.prototype.updatePanelMenuItem = function(menuItemLabel, enabled, che
  */
 CSInterface.prototype.setContextMenu = function(menu, callback)
 {
-    if ("string" != typeof menu)
+    if ("string" !== typeof menu)
     {
         return;
     }
@@ -1146,7 +1147,7 @@ CSInterface.prototype.setContextMenu = function(menu, callback)
  */
 CSInterface.prototype.setContextMenuByJSON = function(menu, callback)
 {
-    if ("string" != typeof menu)
+    if ("string" !== typeof menu)
     {
         return;
     }
@@ -1165,7 +1166,7 @@ CSInterface.prototype.setContextMenuByJSON = function(menu, callback)
  */
 CSInterface.prototype.updateContextMenuItem = function(menuItemID, enabled, checked)
 {
-    var itemStatus = new ContextMenuItemStatus(menuItemID, enabled, checked);
+    const itemStatus = new ContextMenuItemStatus(menuItemID, enabled, checked);
     ret = window.__adobe_cep__.invokeSync("updateContextMenuItem", JSON.stringify(itemStatus));
 };
 

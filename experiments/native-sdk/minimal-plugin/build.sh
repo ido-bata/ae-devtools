@@ -38,11 +38,11 @@ mkdir -p "$PLUGIN/Contents/MacOS" "$PLUGIN/Contents/Resources" "$WORK"
 
 echo "=== compiling $NAME (C++, arm64 host) ==="
 : > "$OUT/$NAME.compile.log"
-for src in probe native_intake native_support native_state native_suites native_request native_registry native_identity native_ops native_json native_consent; do
+for src in probe primitives/native_json primitives/native_support channel/native_intake channel/native_registry channel/native_request channel/native_state dispatch/native_ops dispatch/native_suites dispatch/native_identity dispatch/native_consent; do
   clang++ -std=c++17 -O2 -Wall -Wextra -Werror \
     -D__MACH__=1 \
     -I"$HEADERS" -I"$HEADERS/SP" \
-    -c "$HERE/src/$src.cpp" -o "$WORK/$src.o" \
+    -c "$HERE/src/$src.cpp" -o "$WORK/$(basename "$src").o" \
     >> "$OUT/$NAME.compile.log" 2>&1 \
     || { echo "compile FAILED: $src (see $OUT/$NAME.compile.log)"; exit 1; }
 done
@@ -59,7 +59,7 @@ Rez -useDF -i "$HEADERS" -i "$RES" \
   > "$OUT/$NAME.rez.log" 2>&1 \
   || { echo "Rez FAILED (see $OUT/$NAME.rez.log)"; exit 1; }
 
-cp "$HERE/plugin-Info.plist" "$PLUGIN/Contents/Info.plist"
+cp "$HERE/Info.plist" "$PLUGIN/Contents/Info.plist"
 printf 'AEgxFXTC' > "$PLUGIN/Contents/PkgInfo"
 
 # Ad-hoc "Sign to Run Locally" — same posture as the SDK samples.

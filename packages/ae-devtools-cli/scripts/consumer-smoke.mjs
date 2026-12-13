@@ -90,7 +90,7 @@ try {
     assert(existsSync(join(consumer, "node_modules", ".bin", "ae-devtools-mcp")), "ae-devtools-mcp bin missing");
     assert(existsSync(join(consumer, "node_modules", ".bin", "ae-devtools-recover")), "ae-devtools-recover bin missing");
     assert(existsSync(join(consumer, "node_modules", ".bin", "ae-devtools-cep")), "ae-devtools-cep bin missing");
-    assert(existsSync(join(consumer, "node_modules", ".bin", "ae-devtools-cep-lifecycle")), "ae-devtools-cep-lifecycle bin missing");
+    assert(existsSync(join(consumer, "node_modules", ".bin", "ae-devtools-panel-lifecycle")), "ae-devtools-panel-lifecycle bin missing");
   });
 
   const BIN = join(consumer, "node_modules", ".bin");
@@ -346,7 +346,7 @@ try {
   // 12. ae-devtools-cep: scaffold a panel into a temp dir through the
   //     installed bin, then `validate` it. Local-only round trip — the
   //     report must stay honest (loadProof "NOT RUN"); nothing touches
-  //     AE or the real CEP dirs. `ae-devtools-cep-lifecycle` is also
+  //     AE or the real CEP dirs. `ae-devtools-panel-lifecycle` is also
   //     exercised read-only via `playerdebugmode` (reports status,
   //     writes nothing).
   check("ae-devtools-cep scaffold + validate round trip", () => {
@@ -360,7 +360,7 @@ try {
       "--csxs", "12.0",
       "--out", panelDir,
     ]);
-    for (const rel of ["CSXS/manifest.xml", "index.html", "CSInterface.js", "js/main.js", "jsx/host.jsx"]) {
+    for (const rel of ["CSXS/manifest.xml", "index.html", "CSInterface.js", "js/main.js", "host.jsx"]) {
       assert(existsSync(join(panelDir, rel)), `scaffold output missing: ${rel}`);
     }
     const report = JSON.parse(run(join(BIN, "ae-devtools-cep"), ["validate", panelDir]));
@@ -368,8 +368,8 @@ try {
     assertNode.equal(report.loadProof, "NOT RUN", "loadProof must stay NOT RUN");
   });
 
-  check("ae-devtools-cep-lifecycle playerdebugmode is read-only JSON", () => {
-    const out = run(join(BIN, "ae-devtools-cep-lifecycle"), ["playerdebugmode"]);
+  check("ae-devtools-panel-lifecycle playerdebugmode is read-only JSON", () => {
+    const out = run(join(BIN, "ae-devtools-panel-lifecycle"), ["playerdebugmode"]);
     const json = JSON.parse(out);
     assertNode.ok(json && typeof json === "object", "unexpected playerdebugmode output");
   });
@@ -437,7 +437,7 @@ try {
       '  "@ido-bata/ae-devtools-cli/dev-loop/tests/run.mjs",',
       '  "@ido-bata/ae-devtools-cli/trusted-execution/outcomes.mjs",',
       '  "@ido-bata/ae-devtools-cli/trusted-execution/tests/run.mjs",',
-      '  "@ido-bata/ae-devtools-cli/mcp-server/server.mjs",',
+      '  "@ido-bata/ae-devtools-cli/mcp-server/stdio.mjs",',
       "]) {",
       "  try {",
       "    await import(subpath);",

@@ -374,7 +374,7 @@ test("read ops are non-mutating and validate args", () => {
 
 test("coverage claims only reference members actually exercised AND present in the catalog", { skip: !repoFixtures && "repo-root fixtures not present (published tarball)" }, () => {
   const claims = JSON.parse(readFileSync(
-    join(here, "..", "generated", "coverage-claims.json"), "utf8"));
+    join(here, "..", "coverage-claims.json"), "utf8"));
   const catalog = JSON.parse(readFileSync(CATALOG_JSON, "utf8"));
   const recordIds = new Set(catalog.records.map((r) => r.id));
   for (const [memberId, claim] of Object.entries(claims.claims)) {
@@ -393,7 +393,7 @@ test("coverage claims only reference members actually exercised AND present in t
 });
 
 test("member-kind audit: no method/attribute/access/arity mismatches vs inventory", { skip: !repoFixtures && "repo-root fixtures not present (published tarball)" }, async () => {
-  const { auditMemberKinds } = await import("../scripts/audit-member-kinds.mjs");
+  const { auditMemberKinds } = await import("../scripts/member-kinds.mjs");
   const { findings } = auditMemberKinds();
   assert.deepEqual(findings, []);
 });

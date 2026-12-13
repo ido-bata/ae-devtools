@@ -17,7 +17,7 @@
  *      index, id, name.
  *   5. Cleanup: remove the temp comp.
  */
-#include "lib/util.jsx"
+#include "util.jsx"
 
 try {
   if (!app.project) {

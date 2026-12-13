@@ -16,7 +16,7 @@ const codec = loadTrustedCodec();
 const PIN = { sessionId: "sess-audit", aeVersion: "26.5.3", dispatchId: "disp-a" };
 const PROJECT = "proj-A";
 
-function tmpdir_() { return mkdtempSync(join(tmpdir(), "consent-audit-")); }
+function tmpDir() { return mkdtempSync(join(tmpdir(), "consent-audit-")); }
 
 function makeHostTransport(app) {
   return {
@@ -48,7 +48,7 @@ function baseInput(app, audit, extra = {}) {
 }
 
 test("approved decision is durably recorded and correlates with dispatch", async () => {
-  const dir = tmpdir_();
+  const dir = tmpDir();
   const audit = createConsentAudit({ dir });
   const app = createAdapterFakeApp();
   const transport = makeHostTransport(app);
@@ -91,7 +91,7 @@ test("approved decision is durably recorded and correlates with dispatch", async
 });
 
 test("refused decision is recorded; pre-consent refusals produce NO audit event", async () => {
-  const dir = tmpdir_();
+  const dir = tmpDir();
   const audit = createConsentAudit({ dir });
   const app = createAdapterFakeApp();
   const t = baseInput(app, audit);
@@ -130,7 +130,6 @@ test("refused decision is recorded; pre-consent refusals produce NO audit event"
 });
 
 test("approved-path audit failure refuses pre-dispatch (fail closed, nothing sent)", async () => {
-  const dir = tmpdir_();
   const failingAudit = {
     recordConsentDecision() { throw new Error("disk full"); },
   };
@@ -168,7 +167,7 @@ test("refused-path audit failure still returns the consent refusal, honestly mar
 });
 
 test("append-only: restart keeps history; concurrent records never interleave or vanish", async () => {
-  const dir = tmpdir_();
+  const dir = tmpDir();
   const audit1 = createConsentAudit({ dir });
   const fp = scopeFingerprint(consentScopeFor({ pin: PIN, operationId: "op.x", args: {}, projectIdentity: PROJECT }));
   const key = "a".repeat(64);
@@ -189,7 +188,7 @@ test("append-only: restart keeps history; concurrent records never interleave or
 });
 
 test("entry validation rejects malformed records; corrupt file is loud, not silent", async () => {
-  const dir = tmpdir_();
+  const dir = tmpDir();
   const audit = createConsentAudit({ dir });
   assert.throws(() => audit.recordConsentDecision({ decision: "maybe", opId: "x", scopeHash: "a".repeat(64) }), /decision/);
   assert.throws(() => audit.recordConsentDecision({ decision: "approved", opId: "", scopeHash: "a".repeat(64) }), /opId/);
@@ -209,9 +208,8 @@ test("scopeFingerprint is stable across key order and binds scope contents", () 
 });
 
 test("UNKNOWN outcome still leaves its approved audit event (decision ≠ result)", async () => {
-  const dir = tmpdir_();
+  const dir = tmpDir();
   const audit = createConsentAudit({ dir });
-  const app = createAdapterFakeApp();
   // Transport that never replies → runner deadline → UNKNOWN.
   const hanging = { send: () => new Promise(() => {}) };
   const runner = createJsxRunner({ transport: hanging, codec, deadlineMs: 30 });

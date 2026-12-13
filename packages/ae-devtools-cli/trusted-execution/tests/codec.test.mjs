@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const codecSource = readFileSync(
-  join(here, "..", "codec", "trusted-codec.js"),
+  join(here, "..", "codec.js"),
   "utf8",
 );
 
@@ -133,7 +133,7 @@ test("malformed wrappers are refused on both stringify and parse", () => {
 
 test("depth limit refuses pathological nesting on both directions", () => {
   const codec = loadCodec();
-  let deep = {};
+  const deep = {};
   let cur = deep;
   for (let i = 0; i < 20; i++) { cur.a = {}; cur = cur.a; }
   assert.throws(() => codec.stringify(deep), /trusted-codec/);

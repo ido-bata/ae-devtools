@@ -24,8 +24,8 @@ import { mkdirSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { arg, hasFlag } from "../devtools-cli/argv.mjs";
-import { isMainEntry } from "../devtools-cli/is-main-entry.mjs";
+import { arg, hasFlag } from "../core/argv.mjs";
+import { isMainEntry } from "../core/main-entry.mjs";
 import { getScenario, isCondition, BUDGET } from "./scenarios.mjs";
 import { createBackend } from "./backends.mjs";
 import { createAgentContext, SCRIPTED_AGENTS } from "./driver.mjs";
@@ -53,7 +53,7 @@ function gitHead() {
  *   agentImpl    — key into SCRIPTED_AGENTS or a function (default "naive")
  *   installDir   — AE install dir (a8n backend only)
  *   workdir      — backend workdir (a8n backend only)
- *   outPath      — evidence output path (default eval/evidence/...)
+ *   outPath      — evidence output path (default docs/evidence/ae-devtools-cli/eval/...)
  *   evidenceDir  — repo-relative evidence dir override
  */
 export async function runScenario({
@@ -104,7 +104,7 @@ export async function runScenario({
 
   try {
     backend = await createBackend({ scenario, backendId, installDir, workdir, aeA8nRoot });
-    const environment = backend.environment();
+    const env = backend.env();
     anomaly = await backend.prepare();
 
     const ctx = createAgentContext({
@@ -167,9 +167,9 @@ export async function runScenario({
     const evidence = buildRunEvidence({
       scenario,
       conditionId,
-      backend: { id: backendId, environment },
+      backend: { id: backendId, "environment": env },
       agentImpl: typeof agentImpl === "function" ? agentImpl.name || "custom" : agentImpl,
-      environment: { ...environment, gitHead: gitHead() },
+      "environment": { ...env, gitHead: gitHead() },
       stimulus: scenario.stimulus,
       anomaly,
       trace,
@@ -192,7 +192,7 @@ export async function runScenario({
     });
     const finalOut =
       outPath ??
-      (evidenceDir ? join(evidenceDir, fileName) : join(HERE, "evidence", fileName));
+      (evidenceDir ? join(evidenceDir, fileName) : join(HERE, "..", "..", "..", "docs", "evidence", "ae-devtools-cli", "eval", fileName));
     const absOut = isAbsolute(finalOut) ? finalOut : resolve(HERE, finalOut);
     mkdirSync(dirname(absOut), { recursive: true });
     writeRunEvidence(evidence, absOut);

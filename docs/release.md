@@ -1,7 +1,7 @@
 # Release Integration
 
 > weekly release sprint から target release への integration フローをまとめる。
-> 主要 canonical は [`docs/architecture/ADR-0003-weekly-release-sprint.md`](./architecture/decisions/ADR-0003-weekly-release-sprint.md) と [`docs/architecture/ADR-0012-release-merge-authorization.md`](./architecture/decisions/ADR-0012-release-merge-authorization.md)。
+> 主要 canonical は [`docs/architecture/ADR-0003-weekly-release-sprint.md`](./adr/ADR-0003-weekly-release-sprint.md) と [`docs/architecture/ADR-0012-release-merge-authorization.md`](./adr/ADR-0012-release-merge-authorization.md)。
 
 関連 canonical:
 
@@ -12,7 +12,7 @@
 
 ## Release branch
 
-- release cadence は **deliverable-unit**（[`ADR-0015-deliverable-unit-release-cadence.md`](./architecture/decisions/ADR-0015-deliverable-unit-release-cadence.md)）。固定日程ではなく、独立して利用可能な成果物が成立した単位で release を切る
+- release cadence は **deliverable-unit**（[`ADR-0015-deliverable-unit-release-cadence.md`](./adr/ADR-0015-deliverable-unit-release-cadence.md)）。固定日程ではなく、独立して利用可能な成果物が成立した単位で release を切る
 - 前 release PR が pending の間は、次の release branch を **frozen head から** 作成する（`main` からではない。ADR-0015 §4）
 - 緊急 patch 等、release scope / date を明示的に decision する場合は cadence から外れてよい
 - patch release でも **`main` を直接変更せず** patch release branch からの release PR を使う
@@ -44,7 +44,7 @@ validation evidence は CI 形態によって扱いが分かれる（[`writing-d
 
 いずれの場合も full snapshot の無条件 serialize は避け、reader が必要時に evidence を再 fetch できる pointer を本文に残す方針は共通。
 
-ae-devtools では `.github/workflows/ci.yml`（`pull_request` 対象、package / experiment suite ごとの detect-and-skip job）と `.github/workflows/release-source-check.yml`（`main` 向け PR の defensive gate）が configured であり、release evidence は上記「native CI checks が available」分岐に従う。各 release PR（例: `release-0-4-0 → main` の PR #191）の checks が validated SHA に対する canonical evidence となる。
+ae-devtools では `.github/workflows/ci.yml`（`pull_request` 対象、package / experiment suite ごとの detect-and-skip job）と `.github/workflows/release-source.yml`（`main` 向け PR の defensive gate）が configured であり、release evidence は上記「native CI checks が available」分岐に従う。各 release PR（例: `release-0-4-0 → main` の PR #191）の checks が validated SHA に対する canonical evidence となる。
 
 ## Release gate
 
@@ -63,16 +63,16 @@ release gate 実施途中で中断した場合、途中までの green を full 
 
 ### conformance gate（capability evidence、Issue #21 / CAP056）
 
-`release-x-y-z → main` の release-source check は `packages/capability-catalog` の conformance release gate（`bun run conformance-gate`、`.github/workflows/release-source-check.yml`）を必須 check として実行する。ticket 段階の `bun run verify` は生成物 freshness と drift gate のみを対象とし、この gate を含まない — stale real-host evidence は ticket PR を fail させず、release candidate で検出される。判定規則と release 受入との接続は次の通り。
+`release-x-y-z → main` の release-source check は `packages/capability-catalog` の conformance release gate（`bun run conformance-gate`、`.github/workflows/release-source.yml`）を必須 check として実行する。ticket 段階の `bun run verify` は生成物 freshness と drift gate のみを対象とし、この gate を含まない — stale real-host evidence は ticket PR を fail させず、release candidate で検出される。判定規則と release 受入との接続は次の通り。
 
 - **claim 集合** = catalog の `coverage.verification: verified-real-host` 行 ∪ `release-scope.json` の `claimedCapabilities`。宣言 claim は catalog row の存在と `compatibility.os` 宣言を cross-check され、catalog が宣言しない platform の claim は `platform-not-declared` で fail する。
-- **evidence record** は `evidence/conformance/<runId>/record.json` + cited artifacts として commit され、`artifactHashes` が release candidate と same-bytes で再計算できる場合のみ有効（`design/conformance-evidence.md` §3）。claim を満たせるのは `verified-real-host` の `PASS` record のみ。
-- **candidate binding（same-bytes の厳密化、Issue #221）**: artifact hash の再計算は evidence tree の自己整合しか証明しない。gate はさらに各 record の `sourceSha` が candidate head の ancestor であること、および `sourceSha..head` 間で evidence-scope path（`CONFORMANCE_EVIDENCE_SCOPE`: exercised runtime `packages/ae-devtools-cli/` と op semantics を定義する `inventories/scripting/`・`inventories/tools/`。tests/docs/evidence/packaging は除外）が変更されていないことを要求する。いずれかを満たさない record は `staleEvidence` として証拠から除外され、それだけに依存する claim は `no-evidence` violation になる — 旧証拠を残したまま候補コードを変更しても PASS は継続しない。gate/claim 定義（`release-scope.json`、`real-host-claims.json`、catalog source、gate 自体）は計測対象ではないため scope 外であり、毎回の gate 実行で再評価される。
+- **evidence record** は `docs/evidence/conformance/<runId>/record.json` + cited artifacts として commit され、`artifactHashes` が release candidate と same-bytes で再計算できる場合のみ有効（`design/conformance-evidence.md` §3）。claim を満たせるのは `verified-real-host` の `PASS` record のみ。
+- **candidate binding（same-bytes の厳密化、Issue #221）**: artifact hash の再計算は evidence tree の自己整合しか証明しない。gate はさらに各 record の `sourceSha` が candidate head の ancestor であること、および `sourceSha..head` 間で evidence-scope path（`CONFORMANCE_EVIDENCE_SCOPE`: exercised runtime `packages/ae-devtools-cli/` と op semantics を定義する `inventories/scripting/`・`inventories/tools/`。tests/docs/evidence/packaging は除外）が変更されていないことを要求する。いずれかを満たさない record は `staleEvidence` として証拠から除外され、それだけに依存する claim は `no-evidence` violation になる — 旧証拠を残したまま候補コードを変更しても PASS は継続しない。gate/claim 定義（`release-scope.json`、`real-claims.json`、catalog source、gate 自体）は計測対象ではないため scope 外であり、毎回の gate 実行で再評価される。
 - **verdict の意味**:
   - `pass` — 評価対象の全 claim に実機 evidence がある。
   - `violations` — scope / claim 違反あり。check は fail する。
   - `no-claims` — claim 集合が空。**verified conformance の pass ではなく、実用性の証明でもない**。`supportedRelease` 未記録のまま CI が green になる現状を「対応環境が検証済み」と読み替えない。
-- **`supportedRelease` の記録は owner decision**（`specs/ae-capability-coverage/plan.md` §6.1）。`not-recorded` は gate の diagnostic であり blocker ではない。記録する場合は `releases`（AE release line）に加えて任意の `scope`（`os`/`arch`/`verification`/`note`）で証拠が支持する範囲を明示する — `releases` だけでは OS・arch・機能範囲を表現できず、未検証範囲を supported と読ませる余地が残るため。0.4.0 では Issue #21 の evidence-bounded 記録として `releases: ["26.5"]` + `scope: darwin/arm64, verified-real-host` を採用した（Windows・AE 27.0 capability claims・native load・CEP/UXP は UNVERIFIED のまま）。release 受入時には「どの AE build / SDK / OS を supported と主張し、何を範囲外とするか」を release PR 本文でも明示する。
+- **`supportedRelease` の記録は owner decision**（`specs/plan.md` §6.1）。`not-recorded` は gate の diagnostic であり blocker ではない。記録する場合は `releases`（AE release line）に加えて任意の `scope`（`os`/`arch`/`verification`/`note`）で証拠が支持する範囲を明示する — `releases` だけでは OS・arch・機能範囲を表現できず、未検証範囲を supported と読ませる余地が残るため。0.4.0 では Issue #21 の evidence-bounded 記録として `releases: ["26.5"]` + `scope: darwin/arm64, verified-real-host` を採用した（Windows・AE 27.0 capability claims・native load・CEP/UXP は UNVERIFIED のまま）。release 受入時には「どの AE build / SDK / OS を supported と主張し、何を範囲外とするか」を release PR 本文でも明示する。
 - **未検証 platform を claim に追加して gate を阻止することもしない**。Windows が UNVERIFIED のままなら claim しないことが正直な状態であり、release notes / PR 本文に `UNVERIFIED` と明記する。逆に、検証済み evidence のない capability を `claimedCapabilities` に書いて通すこともできない（evidence record がなければ violation）。
 
 Release PR 本文は少なくとも (a) conformance gate verdict、(b) claimed capabilities と各々の evidence level、(c) UNVERIFIED platform・未対応 SDK の一覧、を明示する。`no-claims` を実機検証済みと表現しない。
@@ -95,7 +95,7 @@ stacked PR 構造を採用した場合、predecessor の rebase / update / merge
 
 ## Release PR merge authorization（ADR-0012）
 
-[`ADR-0012-release-merge-authorization.md`](./architecture/decisions/ADR-0012-release-merge-authorization.md) の **explicit user authorization 境界** に従う。
+[`ADR-0012-release-merge-authorization.md`](./adr/ADR-0012-release-merge-authorization.md) の **explicit user authorization 境界** に従う。
 
 - reviewer / CODEOWNERS approval は merge の **前提条件**（solo 構成では ADR-0012 §7 の solo adjustment により代替条件で充足。実質的な binding 条件は次項の explicit user authorization）
 - merge そのものを実行する権限は **user** が保持する

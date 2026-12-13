@@ -2,7 +2,7 @@
 # run_tests.sh — build and run the NativeProbe mock-host unit tests.
 #
 # Compiles the REAL src/probe.cpp plus the fake AEGP host
-# (fake_host.*) and test_main.cpp with the host clang++, links a plain
+# (fake_host.*) and main.cpp with the host clang++, links a plain
 # executable and runs it. No After Effects, no GUI, no .plugin bundle.
 #
 # Requires AE_SDK_ROOT only for the SDK *headers* (compile-time
@@ -38,10 +38,10 @@ fi
 
 # Shared consent contract fixture (Issue #337): the same JSON file is
 # consumed by packages/native-adapter/tests/consent.test.ts and by
-# ae-a8n's consent issuance — test_main.cpp verifies the C++ side
+# ae-a8n's consent issuance — main.cpp verifies the C++ side
 # against it via -DCONSENT_VECTORS_PATH.
 REPO_ROOT=$(CDPATH= cd -- "$HERE/../../../.." && pwd)
-CONSENT_VECTORS="$REPO_ROOT/packages/native-adapter/tests/fixtures/native-consent-vectors.json"
+CONSENT_VECTORS="$REPO_ROOT/packages/native-adapter/tests/consent-vectors.json"
 if [ ! -f "$CONSENT_VECTORS" ]; then
   echo "error: consent fixture missing: $CONSENT_VECTORS" >&2
   exit 2
@@ -52,7 +52,7 @@ clang++ -std=c++17 -O1 -g -Wall -Wextra -Werror \
   -D__MACH__=1 \
   -DCONSENT_VECTORS_PATH="\"$CONSENT_VECTORS\"" \
   -I"$HEADERS" -I"$HEADERS/SP" -I"$HERE" \
-  "$HERE/../src/probe.cpp" "$HERE/../src/native_intake.cpp" "$HERE/../src/native_support.cpp" "$HERE/../src/native_state.cpp" "$HERE/../src/native_suites.cpp" "$HERE/../src/native_request.cpp" "$HERE/../src/native_registry.cpp" "$HERE/../src/native_identity.cpp" "$HERE/../src/native_ops.cpp" "$HERE/../src/native_json.cpp" "$HERE/../src/native_consent.cpp" "$HERE/fake_host.cpp" "$HERE/test_main.cpp" \
+  "$HERE/../src/probe.cpp" "$HERE/../src/channel/native_intake.cpp" "$HERE/../src/primitives/native_support.cpp" "$HERE/../src/channel/native_state.cpp" "$HERE/../src/dispatch/native_suites.cpp" "$HERE/../src/channel/native_request.cpp" "$HERE/../src/channel/native_registry.cpp" "$HERE/../src/dispatch/native_identity.cpp" "$HERE/../src/dispatch/native_ops.cpp" "$HERE/../src/primitives/native_json.cpp" "$HERE/../src/dispatch/native_consent.cpp" "$HERE/fake_host.cpp" "$HERE/main.cpp" \
   -o "$OUT/probe_test"
 
 "$OUT/probe_test"

@@ -24,7 +24,7 @@ import { join } from "node:path";
 
 import { createFakeHost, createFakeApp } from "../fake-host.mjs";
 import { loadTrustedCodec } from "../../trusted-execution/runner.mjs";
-import { runDevLoop, regressionCheck, FAKE_SESSION } from "../loop.mjs";
+import { runDevLoop, regressionCheck, FAKE_SESSION } from "../cycle.mjs";
 import { serializeLoopEvidence, LOOP_EVIDENCE_SCHEMA } from "../evidence.mjs";
 import { buildFile } from "../../jsx-toolchain/src/build.mjs";
 import { resolveDiagnosticsSource } from "../../diagnostics/source-map.mjs";

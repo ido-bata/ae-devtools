@@ -75,13 +75,13 @@ attributes AE's Scripting API documents.
 
 ### Procedure
 1. Open a project with a comp. Make that comp active.
-2. Open the panel; click "Run 02-active-item".
+2. Open the panel; click "Run 02-activeItem".
 
 ### Expected
 - Returns `{ "type": "CompItem", "name": "<name>", "id": <num>,
   "numLayers": <n>, "width": <num>, "height": <num>,
   "frameRate": <num>, "duration": <num> }`.
-- The exact field set is what `extendscript/02-active-item.jsx`
+- The exact field set is what `extendscript/02-activeItem.jsx`
   projects. If AE's runtime object exposes additional fields, the
   probe can be extended; do not change the v1 set without an ADR
   amendment.
@@ -117,7 +117,7 @@ by an earlier `evalScript` call. Without this, the daemon's contract
 - A project with at least one comp is open.
 
 ### Procedure
-1. Open the panel; click "Run 03-mutate-then-inspect".
+1. Open the panel; click "Run 03-mutateInspect".
 2. The probe creates a temp composition with `app.project.items.addComp(...)`,
   captures a snapshot of `project.numItems`, then asks
   `app.project.item(numItems)` to return the new item's name.
@@ -198,8 +198,8 @@ the CEP 12 Cookbook, made observable.
 - Same as Probe 01, with a non-trivial project (≥10 comps or layers).
 
 ### Procedure
-1. Open the panel; click "Run 05-concurrent-A" then immediately
-   "Run 06-concurrent-B". (In the daemon this would be two
+1. Open the panel; click "Run 05-concurrent-a" then immediately
+   "Run 06-concurrent-b". (In the daemon this would be two
    sequenced `evalScript` requests; the probe manual firing is the
    equivalent for the v1 verification.)
 2. Probe 05 walks the project tree and returns a count of items.

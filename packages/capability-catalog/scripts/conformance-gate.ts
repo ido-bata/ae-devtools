@@ -4,7 +4,7 @@
  * Loads the owner-declared release scope
  * (`packages/capability-catalog/release-scope.json`), derives the claim
  * set (catalog verified-real-host rows ∪ declared claims), loads every
- * conformance evidence record under `evidence/conformance/<runId>/`,
+ * conformance evidence record under `docs/evidence/conformance/<runId>/`,
  * and evaluates same-bytes artifact hashes against the committed
  * evidence tree.
  *
@@ -32,12 +32,12 @@ import {
   type CandidateBinding,
   type LoadedConformanceRecord,
   type ReleaseGateReport,
-} from "../src/release-gate.ts";
+} from "../src/acceptance/release-gate.ts";
 import type { CatalogManifest } from "../src/generate.ts";
 
 const SCOPE_PATH = join(REPO_ROOT, "packages/capability-catalog/release-scope.json");
 const MANIFEST_PATH = join(REPO_ROOT, "packages/capability-catalog/generated/catalog.json");
-const EVIDENCE_ROOT = join(REPO_ROOT, "packages/capability-catalog/evidence/conformance");
+const EVIDENCE_ROOT = join(REPO_ROOT, "docs/evidence/conformance");
 const RECORD_FILE = "record.json";
 
 export type ConformanceGateResult =

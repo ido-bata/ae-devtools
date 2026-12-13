@@ -29,7 +29,7 @@
  * "versions and advertised per-operation availability line up", never
  * "verified on a real host".
  *
- * Normative description: specs/ae-capability-coverage/contracts/native-adapter.md
+ * Normative description: specs/contracts/native-adapter.md
  */
 
 import {
@@ -58,9 +58,9 @@ export type AdapterProtocolVersion = { major: number; minor: number };
 export const ADAPTER_SCHEMA = "ae-devtools/native-adapter-handshake/v2" as const;
 export type AdapterSchema = typeof ADAPTER_SCHEMA;
 
-/** SDK release identity, e.g. `{ identifier: "26.5", distribution: "macos" }`. */
+/** SDK release identity, e.g. `{ "identifier": "26.5", distribution: "macos" }`. */
 export type SdkReleaseRef = {
-  identifier: string;
+  "identifier": string;
   distribution: string;
 };
 
@@ -155,8 +155,8 @@ function isVersion(value: unknown): value is AdapterProtocolVersion {
 function isReleaseRef(value: unknown): value is SdkReleaseRef {
   return (
     isRecord(value) &&
-    typeof value.identifier === "string" &&
-    value.identifier.length > 0 &&
+    typeof value["identifier"] === "string" &&
+    value["identifier"].length > 0 &&
     typeof value.distribution === "string" &&
     value.distribution.length > 0
   );
@@ -258,7 +258,7 @@ function validateHello(value: unknown, side: "adapter" | "host"): string | null 
 }
 
 function sameRelease(a: SdkReleaseRef, b: SdkReleaseRef): boolean {
-  return a.identifier === b.identifier && a.distribution === b.distribution;
+  return a["identifier"] === b["identifier"] && a.distribution === b.distribution;
 }
 
 /**
@@ -293,7 +293,7 @@ export function negotiate(
   if (!sameRelease(adapter.sdkRelease, host.sdkRelease)) {
     return refused(
       "sdk-release-mismatch",
-      `adapter requires SDK ${adapter.sdkRelease.identifier}/${adapter.sdkRelease.distribution} but host runs ${host.sdkRelease.identifier}/${host.sdkRelease.distribution}`,
+      `adapter requires SDK ${adapter.sdkRelease["identifier"]}/${adapter.sdkRelease.distribution} but host runs ${host.sdkRelease["identifier"]}/${host.sdkRelease.distribution}`,
     );
   }
 
@@ -358,7 +358,7 @@ export function hostHelloFromMatrix(
     hostId: input.hostId,
     protocolVersion: input.protocolVersion ?? { ...ADAPTER_PROTOCOL_VERSION },
     sdkRelease: {
-      identifier: matrix.release.identifier,
+      "identifier": matrix.release["identifier"],
       distribution: matrix.release.distribution,
     },
     operations,

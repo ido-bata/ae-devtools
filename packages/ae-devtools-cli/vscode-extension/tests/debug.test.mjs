@@ -39,8 +39,8 @@ test("debug.setup writes an attach-only launch.json and validates it", () => {
   assert.equal(res.config.hostAppSpecifier, SPEC);
   assert.equal(res.merged, false);
   const onDisk = JSON.parse(readFileSync(res.path, "utf8"));
-  assert.equal(onDisk.configurations.length, 1);
-  assert.equal(onDisk.configurations[0].request, "attach");
+  assert.equal(onDisk["configurations"].length, 1);
+  assert.equal(onDisk["configurations"][0].request, "attach");
 });
 
 test("debug.setup merges into an existing launch.json without clobbering", () => {
@@ -55,8 +55,8 @@ test("debug.setup merges into an existing launch.json without clobbering", () =>
   const onDisk = readFileSync(res.path, "utf8");
   assert.match(onDisk, /user comment/);
   const doc = parseJsonc(onDisk).value; // launch.json is JSONC
-  assert.equal(doc.configurations.length, 2);
-  assert.equal(doc.configurations[0].name, "mine");
+  assert.equal(doc["configurations"].length, 2);
+  assert.equal(doc["configurations"][0].name, "mine");
 });
 
 test("debug.setup refuses an unparseable existing launch.json (fail closed)", () => {

@@ -2,7 +2,7 @@
  * consent.ts — mutation consent proof (Issue #326, contract §7g).
  *
  * Canonical encoder + HMAC-SHA256 for the native-channel per-request
- * authorization MAC. The C++ plug-in (`src/native_consent.cpp`)
+ * authorization MAC. The C++ plug-in (`src/dispatch/native_consent.cpp`)
  * implements the identical contract; shared test vectors pin both
  * sides to byte-identical output — any divergence is a contract bug.
  *

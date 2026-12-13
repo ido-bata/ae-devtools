@@ -51,18 +51,18 @@ experiments/runtime-bridge/
 │
 ├── extendscript/                     # the ExtendScript probe library
 │   ├── 01-version.jsx                # returns app.version as JSON
-│   ├── 02-active-item.jsx            # returns JSON projection of app.project.activeItem
-│   ├── 03-mutate-then-inspect.jsx    # two-stage: mutate, then return new snapshot
+│   ├── 02-activeItem.jsx            # returns JSON projection of app.project.activeItem
+│   ├── 03-mutateInspect.jsx    # two-stage: mutate, then return new snapshot
 │   ├── 04-exception.jsx              # intentional throw to test error propagation
-│   ├── 05-concurrent-A.jsx           # long-ish safe read, e.g., walk project tree
-│   ├── 06-concurrent-B.jsx           # app.version, short read
+│   ├── 05-concurrent.jsx           # long-ish safe read, e.g., walk project tree
+│   ├── 06-concurrent.jsx           # app.version, short read
 │   ├── 07-snapshot.jsx               # structured snapshot
 │   ├── 08-identity.jsx               # temp comp + layer, returns index/id/name
 │   └── lib/
 │       └── util.jsx                  # JSON.stringify helpers avoiding circular refs
 │
 └── node-server/                      # the external daemon half (M3); runnable on Linux without AE
-    ├── server.js                     # HTTP loopback server with auth-token check
+    ├── main.js                     # HTTP loopback server with auth-token check
     ├── package.json                  # zero runtime deps
     └── README.md                     # how to run on Linux without AE
 ```
@@ -71,9 +71,9 @@ experiments/runtime-bridge/
 
 ## What can run in this environment (Linux on WSL2, no AE)
 
-- The Node.js server (`node-server/server.js`) can be syntax-checked
-  with `node --check node-server/server.js` and run with
-  `node node-server/server.js`. It binds to `127.0.0.1` only and
+- The Node.js server (`node-server/main.js`) can be syntax-checked
+  with `node --check node-server/main.js` and run with
+  `node node-server/main.js`. It binds to `127.0.0.1` only and
   requires the `AE_BRIDGE_TOKEN` env var.
 - The shell artifact `spike.sh` is a no-op in this environment; it
   documents the Windows-AE invocation pattern but does not run.
@@ -132,7 +132,7 @@ These steps assume a Windows host with After Effects 25.x installed.
    ```
    cd node-server
    AE_BRIDGE_TOKEN=$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))') \
-     PORT=7000 node server.js
+     PORT=7000 node main.js
    ```
 
 6. **Send a probe request** from any HTTP client:
@@ -157,7 +157,7 @@ These steps assume a Windows host with After Effects 25.x installed.
 
 - ExtendScript probes return **JSON strings** (built with
   `JSON.stringify`) so the panel side can `JSON.parse` directly.
-  Complex AE objects are flattened with `lib/util.jsx` helpers
+  Complex AE objects are flattened with `util.jsx` helpers
   (`toJsonSafe`) to avoid circular-reference errors.
 - The CEP-side code calls `CSInterface.evalScript` from the panel's
   **top-level frame** only (research 02 §CSInterface — CEP 11 nested

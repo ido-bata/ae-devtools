@@ -132,7 +132,7 @@ function outcomeOf(stdout) {
  * log is honest JSONL: every invocation records argv, exit code and
  * the CLI's own stdout tail.
  */
-function writeWrapper(dir, env) {
+function writeWrapper(dir, _env) {
   const binDir = join(dir, "bin");
   mkdirSync(binDir, { recursive: true });
   const wrapperPath = join(binDir, "ae");
@@ -192,7 +192,7 @@ process.exit(r.status ?? 1);
  *   timeoutMs   — hard spawn cap (default: scenario wall budget)
  *   env         — extra env for the spawn
  *   cliEntry    — ae-devtools CLI entry for the `ae` wrapper
- *                 (test injection; defaults to devtools-cli/cli.mjs)
+ *                 (test injection; defaults to core/cli.mjs)
  */
 export function makeCliAgent({
   name = "claude",

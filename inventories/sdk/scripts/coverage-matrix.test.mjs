@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildMatrix, renderMarkdown, CLASS_STATE } from "./coverage-matrix.mjs";
 
 const AGG = {
-  release: { identifier: "26.5", distribution: "macos" },
+  release: { "identifier": "26.5", distribution: "macos" },
   evidenceLevel: { realHost: "UNVERIFIED" },
   totals: {
     headerFilesParsed: 2,
@@ -59,7 +59,7 @@ test("per-header rows and caveats are preserved", () => {
 });
 
 test("CLASS_STATE covers every class the extractor emits", () => {
-  // keep in sync with CLASSES in extract-sdk-inventory.ts
+  // keep in sync with CLASSES in extract-inventory.ts
   for (const cls of [
     "build-test-lifecycle", "external-command", "host-callback",
     "in-host-plugin-command", "unsupported-or-unknown",

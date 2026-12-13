@@ -91,7 +91,7 @@ Provides seven bins:
 - `ae-devtools-recover` — crash/modal recovery orchestration
   (`evidence` / `observe` / `recover` / `verify-exit`)
 - `ae-devtools-cep` — CEP extension devkit (`scaffold` / `validate`)
-- `ae-devtools-cep-lifecycle` — CEP panel install/uninstall/status/
+- `ae-devtools-panel-lifecycle` — CEP panel install/uninstall/status/
   cleanup/logs/`playerdebugmode` (machine-level only; never launches AE)
 - `ae-devtools-debug` — `extendscript-debug` launch.json generation /
   contract validation / attach preflight
@@ -183,7 +183,7 @@ CEP/UXP panel プロジェクトの scaffold 生成と静的 validate
 同梱 / host `.jsx` の ES3 subset lint）。Node >= 22、追加依存なし、
 AE 不要。
 
-`ae-devtools-cep-lifecycle` は scaffold 生成物の OS CEP ディレクトリ
+`ae-devtools-panel-lifecycle` は scaffold 生成物の OS CEP ディレクトリ
 への install/uninstall/status/cleanup/log 収集と `PlayerDebugMode`
 読み取りを行う（`--target`/`--log-dir` で退避可能）。**実機での panel
 load / reload / unload（CAP059）と UXP（CAP060）は UNVERIFIED /
@@ -240,7 +240,7 @@ jsx-toolchain resolve dist/panel.jsx.map 12 4   # JSX位置→TS位置
 
 | dir | role |
 | --- | --- |
-| `devtools-cli/` | developer CLI (`cli.mjs`, session guard, evidence records) |
+| `core/` | developer CLI (`cli.mjs`, session guard, evidence records) |
 | `dev-loop/` | discover/inspect/execute/verify core |
 | `trusted-execution/` | codec, consent/permissions, outcomes, mutation guard, runner |
 | `scripting-adapters/` | operation registry + fake host + coverage claims |
@@ -249,7 +249,7 @@ jsx-toolchain resolve dist/panel.jsx.map 12 4   # JSX位置→TS位置
 | `recovery-orchestrator/` | crash/modal recovery orchestration (`ae-devtools-recover` bin) |
 | `diagnostics/` | `ae-devtools.diagnostics/v1` record schema, collector registry, JSX→TS sourcemap resolution (consumed by `ae-devtools diagnose`) |
 | `jsx-toolchain/` | TS→ES3 JSX build / typecheck / lint / sourcemap |
-| `cep-extension/` | CEP extension scaffold + validate devkit (`ae-devtools-cep`, `ae-devtools-cep-lifecycle` bins) |
+| `cep-extension/` | CEP extension scaffold + validate devkit (`ae-devtools-cep`, `ae-devtools-panel-lifecycle` bins) |
 | `agent-loop/` | agent dev loop library (`@ido-bata/ae-devtools-cli/agent-loop`; bin なし、fake-level) |
 | `vscode-extension/` | VSCode extension scaffold (`vsce package` → installable VSIX; fake level) |
 | `vscode-debugger/` | debugger attach-config generator + host preflight (`ae-devtools-debug` bin) |
@@ -277,7 +277,7 @@ jsx-toolchain resolve dist/panel.jsx.map 12 4   # JSX位置→TS位置
 
 ## Docs
 
-- Module READMEs: `devtools-cli/README.md`, `dev-loop/README.md`,
+- Module READMEs: `core/README.md`, `dev-loop/README.md`,
   `jsx-toolchain/README.md`, `a8n-transport/README.md`,
   `trusted-execution/README.md`, `mcp-server/README.md`,
   `recovery-orchestrator/README.md`, `cep-extension/README.md`,

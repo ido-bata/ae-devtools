@@ -132,7 +132,7 @@ member signature の引数リスト内にネストした callback param **17 件
 `bun`（1.4.x）が必要。SDK は各自が用意する（リポジトリは同梱しない）。
 
 ```sh
-bun inventories/sdk/scripts/extract-sdk-inventory.ts \
+bun inventories/sdk/scripts/extract-inventory.ts \
   --headers /path/to/AeSDK/Examples/Headers \
   --zip     /path/to/AfterEffectsSDK_26.5_MacOS.zip \
   --release 26.5 \
@@ -148,7 +148,7 @@ commit 済みの集計が、いまのヘッダーからの再実行と一致す�
 書き込みは行わない。
 
 ```sh
-bun inventories/sdk/scripts/extract-sdk-inventory.ts \
+bun inventories/sdk/scripts/extract-inventory.ts \
   --headers /path/to/AeSDK/Examples/Headers \
   --zip     /path/to/AfterEffectsSDK_26.5_MacOS.zip \
   --out-aggregate inventories/sdk/generated/aggregate.json \
@@ -173,8 +173,8 @@ bun test inventories/sdk/scripts
 tsc --noEmit --strict --target esnext --module esnext \
     --moduleResolution bundler --skipLibCheck \
     --allowImportingTsExtensions \
-    inventories/sdk/scripts/extract-sdk-inventory.ts \
-    inventories/sdk/scripts/extract-sdk-inventory.test.ts
+    inventories/sdk/scripts/extract-inventory.ts \
+    inventories/sdk/scripts/extract-inventory.test.ts
 ```
 
 ### SDK の場所
@@ -224,6 +224,6 @@ tsc --noEmit --strict --target esnext --module esnext \
 
 ## 参照
 
-- [`spec.md` FR-03/04/05/13](https://github.com/ido-bata/ae-devtools/blob/6/specs/ae-capability-coverage/spec.md)
-- [`tasks.md` #10 節](https://github.com/ido-bata/ae-devtools/blob/6/specs/ae-capability-coverage/tasks.md)
-- [`contracts/capability-catalog.md`](https://github.com/ido-bata/ae-devtools/blob/6/specs/ae-capability-coverage/contracts/capability-catalog.md)（schema は未確定）
+- [`spec.md` FR-03/04/05/13](https://github.com/ido-bata/ae-devtools/blob/6/specs/spec.md)
+- [`tasks.md` #10 節](https://github.com/ido-bata/ae-devtools/blob/6/specs/tasks.md)
+- [`contracts/capability-catalog.md`](https://github.com/ido-bata/ae-devtools/blob/6/specs/contracts/capability-catalog.md)（schema は未確定）

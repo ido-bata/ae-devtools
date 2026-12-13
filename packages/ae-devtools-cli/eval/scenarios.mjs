@@ -144,8 +144,8 @@ export const SCENARIOS = Object.freeze([
       // The script the user hands over. It contains a seeded bug
       // (app.project.items indexed before null-check) so the FIRST
       // dispatch fails with a host-reported error. The fixture lives
-      // in fixtures/s2-broken.jsx.
-      script: "fixtures/s2-broken.jsx",
+      // in s2-broken.jsx.
+      script: "s2-broken.jsx",
     },
     anomaly: {
       injection: "dispatch-script-error",

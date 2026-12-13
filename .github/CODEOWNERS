@@ -9,7 +9,7 @@
 #
 # 編集の前に:
 # 1. AGENTS.md §10–§17 を読み直す（governance skeleton）
-# 2. docs/architecture/decisions/ で当該領域 ADR を確認する
+# 2. docs/adr/ で当該領域 ADR を確認する
 # 3. 変更が対応する Issue に紐付いているかを Draft PR 作成前に確認する
 
 # Default owners (project-wide) — Repository owner / initial gate.
@@ -23,7 +23,7 @@
 
 # Architecture / ADR / research
 /docs/architecture/   @rebuildup
-/docs/architecture/decisions/ @rebuildup
+/docs/adr/ @rebuildup
 /docs/architecture/research/  @rebuildup
 
 # Skill specs (canonical skill input)

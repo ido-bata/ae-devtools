@@ -9,7 +9,7 @@ import { makeCliAgent } from "../cli-agent.mjs";
 import { getScenario } from "../scenarios.mjs";
 
 const STUB_CLI = `#!/usr/bin/env node
-// Test stub for devtools-cli/cli.mjs — emits the run-payload shape the
+// Test stub for core/cli.mjs — emits the run-payload shape the
 // wrapper's outcome parser reads.
 const args = process.argv.slice(2);
 const opId = args[0] === "execute" || args[0] === "verify" ? args[1] : null;

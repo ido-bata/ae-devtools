@@ -26,7 +26,7 @@ Recorded per the repo verification taxonomy. The toolchain core is
 Each run: owned session launch → `ok.ts` build (status ok) → dispatch
 COMPLETED → `$.global.__toolchainProbe` read-back `"hello ae <ver>"` →
 `runtime-error.ts` build → dispatch FAILED (`ReferenceError`,
-`__toolchainUndeclaredIdentifierは未定義です`, host line 3) → sourcemap
+`__toolchainUndeclaredIdは未定義です`, host line 3) → sourcemap
 lookup → `runtime-error.ts:3` → close, no surviving main AE process.
 
 The `-b` runs add the unknown-problem loop: a per-run generated fault
@@ -47,11 +47,11 @@ agent would perform the same edit from the diagnosed source position.
 ## Post-evidence expansion (automated test only — NOT real-host verified)
 
 After the four real runs above, the toolchain gained (all covered by
-`tests/run.mjs`, none exercised against real AE — the launch/GUI freeze
+`run-tests.mjs`, none exercised against real AE — the launch/GUI freeze
 is still in effect):
 
 - AST-based ES3 lint replacing the earlier regex lint
-  (`src/es3-ast.mjs`): source lint only.
+  (`src/es3/es3/ast.mjs`): source lint only.
 - Multi-file project builds (`build-project`): esbuild bundling,
   two-hop sourcemaps (`resolve` CLI), `check <dir>` cross-file
   typecheck.
@@ -63,15 +63,15 @@ is still in effect):
 ## Post-evidence lint rework (automated test only — NOT real-host verified)
 
 The earlier "structural output proof" (a TypeScript SyntaxKind
-whitelist in `es3-ast.mjs`) was **not** a complete ES3 proof and was
+whitelist in `es3/ast.mjs`) was **not** a complete ES3 proof and was
 replaced:
 
-- `src/es3-syntax.mjs` — final syntax validation is now an actual ES3
+- `src/es3/es3/syntax.mjs` — final syntax validation is now an actual ES3
   *grammar* parse (acorn `ecmaVersion: 3`) plus an explicit ES3
   ReservedWord check for the cases acorn accepts (`var class`,
   `o.class`). Regression tests cover misses the whitelist had (object
   trailing commas) and false rejections (array trailing commas, `with`).
-- `src/es3-api.mjs` — runtime API compatibility is a separate curated
+- `src/es3/es3/api.mjs` — runtime API compatibility is a separate curated
   table. Fixed false positives: `Date.UTC` and `String.fromCharCode`
   are ES3 and are no longer flagged (along with `Date.parse`,
   `Array.prototype`, `Function.prototype`, etc.).
@@ -104,7 +104,7 @@ session close. `aeA8nSource: local:/tmp/ae-a8n-candidate`,
 `aeA8nHead: null` (snapshot without `.git`).
 
 This run exercises the **current** `buildFile` path, which includes the
-reworked ES3 lint (`es3-syntax.mjs` grammar parse + `es3-api.mjs` curated
+reworked ES3 lint (`es3/syntax.mjs` grammar parse + `es3/api.mjs` curated
 table) — so the single-file lint/build/dispatch/sourcemap surface is now
 real-host exercised, upgrading that part of the earlier
 "automated-test only" caveat. The multi-file project pipeline

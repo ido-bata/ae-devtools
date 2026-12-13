@@ -19,7 +19,7 @@ import {
   probeAeA8n,
   REQUIRED_AE_A8N_CONTRACT,
 } from "../compat.mjs";
-import { openSliceSession } from "../session.mjs";
+import { openSliceSession } from "../lifecycle/session.mjs";
 
 function fixtureRoot(exportsBlock) {
   const root = mkdtempSync(join(tmpdir(), "a8n-compat-"));
@@ -36,7 +36,7 @@ function fixtureRoot(exportsBlock) {
 // probe AND the Issue #144 behavioral battery both pass. Empty function
 // stubs no longer satisfy contractOk — exports alone are not compatibility.
 const STUB_OK = `export * from ${JSON.stringify(
-  pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "handshake-ok.mjs")).href,
+  pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), "fixtures/handshake-ok.mjs")).href,
 )};\n`;
 const STUB_OLD = `
 export function AfterEffects() {}

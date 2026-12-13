@@ -39,7 +39,7 @@ const CI_CHECKS = [
   "skills-lock (vendored skills vs skills-lock.json)",
 ];
 
-/** release-source-check.yml jobs — run only on PRs targeting `main`. */
+/** release-source.yml jobs — run only on PRs targeting `main`. */
 const RELEASE_GATE_CHECKS = [
   "Verify head branch shape",
   "Conformance release gate (CAP056)",

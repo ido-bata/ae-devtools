@@ -12,7 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadRepoInputs, REPO_ROOT } from "../scripts/inputs.ts";
-import { importSdkRows } from "../src/import-sdk.ts";
+import { importSdkRows } from "../src/ingest/import-sdk.ts";
 import {
   assertDispatchAllowed,
   buildHandshake,
@@ -72,12 +72,12 @@ describe("capability advertisement follows supplied inventories", () => {
   });
 
   test("verified-real-host appears only for evidence-claimed capabilities", () => {
-    // Issue #177: real-host claims live in real-host-claims.json and are
+    // Issue #177: real-host claims live in real-claims.json and are
     // backed by a conformance record; the gate — not this advertisement —
     // re-verifies the evidence. Here we only assert the advertisement
     // never invents real-host proof beyond the declared claim set.
     const claims = JSON.parse(
-      readFileSync(join(REPO_ROOT, "packages/capability-catalog/real-host-claims.json"), "utf8"),
+      readFileSync(join(REPO_ROOT, "packages/capability-catalog/real-claims.json"), "utf8"),
     ) as { claims: Record<string, unknown> };
     const claimedIds = new Set(Object.keys(claims.claims));
     for (const capability of server.availableCapabilities) {

@@ -32,7 +32,7 @@ export type MatrixClassRow = {
 
 export type CoverageMatrix = {
   schema: string;
-  release: { identifier: string; distribution: string; headersRoot?: string };
+  release: { "identifier": string; distribution: string; headersRoot?: string };
   evidenceLevel: {
     inventory: string;
     verification: string;
@@ -64,7 +64,7 @@ export function loadCoverageMatrix(path: string): CoverageMatrix {
       `coverage matrix schema ${JSON.stringify(matrix.schema)} is not ${MATRIX_SCHEMA}`,
     );
   }
-  if (typeof matrix.release?.identifier !== "string" || typeof matrix.classes !== "object") {
+  if (typeof matrix.release?.["identifier"] !== "string" || typeof matrix.classes !== "object") {
     throw new Error(`coverage matrix at ${path} is missing release/classes`);
   }
   return matrix;

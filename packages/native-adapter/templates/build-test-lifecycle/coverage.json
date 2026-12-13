@@ -1,0 +1,8 @@
+{
+  "class": "build-test-lifecycle",
+  "state": "build-probe-only",
+  "symbols": 74,
+  "implemented": false,
+  "verifiedOnRealHost": false,
+  "note": "Sample projects compile (Sweetie/Checkout, macOS arm64). Load/execution UNVERIFIED."
+}

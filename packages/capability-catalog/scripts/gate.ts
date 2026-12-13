@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT, loadRepoInputs } from "./inputs.ts";
-import { runDriftGate } from "../src/drift.ts";
+import { runDriftGate } from "../src/acceptance/drift.ts";
 import type { CatalogManifest } from "../src/generate.ts";
 
 const manifestPath = join(REPO_ROOT, "packages/capability-catalog/generated/catalog.json");
