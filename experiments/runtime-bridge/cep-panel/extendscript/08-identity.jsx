@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ /*
+/*
  * 08-identity.jsx — temp comp + layer; returns index / id / name.
  *
  * Status: UNVERIFIED. See ../../EXPERIMENT-LOG.md Probe 08 and

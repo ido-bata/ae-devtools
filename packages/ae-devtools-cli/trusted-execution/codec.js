@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ES3 codec: let/const do not exist in the ExtendScript engine. */ /*
+/*
  * trusted-codec.js — ES3 strict codec for trusted execution (Issue #14,
  * CAP026; design note specs/design/trusted-execution.md §2).
  *

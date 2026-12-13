@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ /*
+/*
  * 06-concurrent.jsx — short read (app.version + project state).
  *
  * Status: UNVERIFIED. See ../../EXPERIMENT-LOG.md Probe 05+06 and

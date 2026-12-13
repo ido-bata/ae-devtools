@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist. */ /*
+/*
  * probe-json.js — minimal ES3 JSON codec for the read-only probe.
  *
  * Same problem as ae-a8n's host/a8n-json.js: ExtendScript is ES3 and ships

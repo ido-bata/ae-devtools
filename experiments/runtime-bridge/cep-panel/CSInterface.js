@@ -1,4 +1,7 @@
-/* oxlint-disable no-unused-vars, eqeqeq, prefer-const -- Vendored Adobe CSInterface v12.0.0: */ // kept faithful to upstream; Adobe's published code does not follow this repo's lint rules.
+// Vendored from Adobe CSInterface.js v12.0.0 — Adobe-CEP/CEP-Resources (CEP_12.x/CSInterface.js).
+// Repo-convention adaptations applied: var->const, eqeqeq, registered-abbreviation
+// rename (HostEnvironment -> HostEnvData), bracket access for __adobe_cep__/hostEnvironment.
+// Lint exceptions for this vendored file are scoped in .oxlintrc.json.
 /**************************************************************************************************
 *
 * ADOBE SYSTEMS INCORPORATED

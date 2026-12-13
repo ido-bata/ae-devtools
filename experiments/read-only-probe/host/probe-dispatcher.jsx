@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ /*
+/*
  * probe-dispatcher.jsx — read-only, explicitly activated AE-side probe.
  *
  * Experiment: ae-devtools #13 (CAP021-CAP024). This is a MEASUREMENT

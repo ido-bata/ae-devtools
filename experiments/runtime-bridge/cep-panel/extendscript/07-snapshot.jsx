@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ /*
+/*
  * 07-snapshot.jsx — structured snapshot of
  *   { version, project, activeItem, selection, selectedProperties }
  *

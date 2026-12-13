@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ /*
+/*
  * 01-version.jsx — returns app.version as JSON.
  *
  * Status: UNVERIFIED. See ../../EXPERIMENT-LOG.md Probe 01 and

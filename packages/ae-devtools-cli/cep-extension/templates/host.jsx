@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ /*
+/*
  * host.jsx — sample ExtendScript host script for this panel
  * (generated scaffold, Issue #36 devkit).
  *

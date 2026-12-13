@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ (function () {
+(function () {
     // lib/greet.ts
     function greet(name) {
         return "hello " + name;

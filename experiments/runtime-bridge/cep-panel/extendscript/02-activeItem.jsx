@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ /*
+/*
  * 02-activeItem.jsx — JSON projection of app.project.activeItem.
  *
  * Status: UNVERIFIED. See ../../EXPERIMENT-LOG.md Probe 02 and

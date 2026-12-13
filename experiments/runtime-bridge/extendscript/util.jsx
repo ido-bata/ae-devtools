@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ /*
+/*
  * util.jsx — JSON.stringify helpers that avoid circular refs and
  * projection-only fields for AE Scripting objects.
  *

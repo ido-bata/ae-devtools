@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ /*
+/*
  * 03-mutateInspect.jsx — two-stage probe: mutate, then return a
  * new snapshot. Confirms that CSInterface.evalScript observes in-engine
  * mutations made earlier in the same session.

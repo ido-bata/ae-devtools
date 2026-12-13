@@ -1,4 +1,4 @@
-/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ // s2-broken.jsx — seeded-bug fixture for scenario S2 (script error).
+// s2-broken.jsx — seeded-bug fixture for scenario S2 (script error).
 //
 // Intended behaviour: collect layer names of the first item and return
 // them as a JSON array. The bug is deliberate: `comp` is null when the
