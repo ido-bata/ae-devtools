@@ -108,8 +108,8 @@ export async function runVerticalSlice({ runner, pin, sendCount, policy } = {}) 
   }
 
   // 1-2. connect + state reads.
-  const versionStep = await dispatch("connect.state", "String(app.version)");
-  const itemsStep = await dispatch("project.state", "String(app.project.numItems)");
+  await dispatch("connect.state", "String(app.version)");
+  await dispatch("project.state", "String(app.project.numItems)");
 
   // 3. error capture: reference to an undeclared identifier throws inside AE.
   await dispatch("error.capture", "__a8nSliceUndeclaredIdentifier;");

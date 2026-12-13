@@ -9,7 +9,7 @@
 - [`docs/release.md`](./release.md) — release integration / target release PR
 - [`docs/security.md`](./security.md) — security profile / advisory intake
 - [`docs/recovery.md`](./recovery.md) — durable checkpoint / recovery algorithm
-- [`docs/architecture/decisions/ADR-0003-weekly-release-sprint.md`](./architecture/decisions/ADR-0003-weekly-release-sprint.md) — weekly sprint の詳細決定
+- [`docs/adr/ADR-0003-weekly-release-sprint.md`](./adr/ADR-0003-weekly-release-sprint.md) — weekly sprint の詳細決定
 
 ## Source / Work State of Truth（SoT の明示）
 
@@ -23,21 +23,21 @@
 | PR 配下 / reviewer / classification | assignee / requested reviewer / CODEOWNERS / labels / PR metadata | — |
 | public `main` 保護 | branch protection / ruleset + required release-source check when applicable | — |
 | transient execution | Supervisor | — |
-| project-wide policy / design | [`docs/vision.md`](./vision.md), [`AGENTS.md`](../AGENTS.md), [`docs/architecture/decisions/`](./architecture/) | — |
-| repository-controlled operational docs | `docs/*.md`, `docs/architecture/decisions/`, `docs/architecture/research/`, `skills/` | — |
+| project-wide policy / design | [`docs/vision.md`](./vision.md), [`AGENTS.md`](../AGENTS.md), [`docs/adr/`](./architecture/) | — |
+| repository-controlled operational docs | `docs/*.md`, `docs/adr/`, `docs/architecture/research/`, `skills/` | — |
 | durable recovery checkpoint | documented in [`docs/recovery.md`](./recovery.md) + remote commit/PR/ref identity | — |
 
-GitHub Projects と Linear で同じ field を二重 canonical にしない。**Linear の Project status / Done 境界は release-level reconciliation** で個別チケットの Done 境界に含めない（[ADR-0014](./architecture/decisions/ADR-0014-linear-profile.md)）。
+GitHub Projects と Linear で同じ field を二重 canonical にしない。**Linear の Project status / Done 境界は release-level reconciliation** で個別チケットの Done 境界に含めない（[ADR-0014](./adr/ADR-0014-linear-profile.md)）。
 
 ## Release cadence / sprint
 
-- release cadence は **deliverable-unit**（[`ADR-0015-deliverable-unit-release-cadence.md`](./architecture/decisions/ADR-0015-deliverable-unit-release-cadence.md)）。固定日程や巨大な機能セットを待たず、独立して利用可能な成果物が成立した単位で release を切る。
+- release cadence は **deliverable-unit**（[`ADR-0015-deliverable-unit-release-cadence.md`](./adr/ADR-0015-deliverable-unit-release-cadence.md)）。固定日程や巨大な機能セットを待たず、独立して利用可能な成果物が成立した単位で release を切る。
 - 1 release branch = `release-<major>-<minor>-<patch>`。前 release PR pending 中は frozen head から作成する（ADR-0015 §4）。
 - ticket PR は受入条件充足 + required checks green で release branch へ **追加承認なしに継続統合** する（ADR-0015 §2）。`release → main` のみ ADR-0012 の明示承認が必要。
 - freeze 宣言後は release-wide verification を frozen SHA に対して batch 実行する。ticket PR ごとに AE 実機・全体 E2E・配布物ビルドを要求しない。
 - 中長期 release / roadmap / milestone / capacity / agent 数による短縮見積もりは `agent-delivery-estimation` Skill を使う。主観的 calendar / linear agent scaling に依存しない。
 
-詳細: [`docs/release.md`](./release.md) + [`docs/architecture/ADR-0003-weekly-release-sprint.md`](./architecture/decisions/ADR-0003-weekly-release-sprint.md) + [`ADR-0015`](./architecture/decisions/ADR-0015-deliverable-unit-release-cadence.md)。
+詳細: [`docs/release.md`](./release.md) + [`docs/architecture/ADR-0003-weekly-release-sprint.md`](./adr/ADR-0003-weekly-release-sprint.md) + [`ADR-0015`](./adr/ADR-0015-deliverable-unit-release-cadence.md)。
 
 ## Ticket / branch / Draft PR lifecycle
 
@@ -127,10 +127,10 @@ ae-devtools は vision.md で多数を「未確定」と記録する design / re
 実装済み package の現行 gate（CI `ci.yml` が各 surface を detect-and-skip で実行）:
 
 - **ae-devtools-cli**: 全 `*/tests/run.mjs` suite を filesystem discovery で実行（fake-level）+ `scripts/check-syntax.mjs`（package.json `files` 由来 scope の `node --check`）+ `npm run smoke:consumer`（tarball → 外部 install → fake session CLI）
-- **capability-catalog / native-adapter**: `bun install --frozen-lockfile` + `bun test` + `bunx tsc --noEmit` + `bun run verify`。catalog `verify` は ticket-stage 検証（manifest / domain-coverage の byte-identical freshness + drift gate）のみで、candidate-bound conformance gate は含まない — conformance gate（`bun run conformance-gate`）は release candidate 段階で `release-source-check.yml` が `release-* → main` PR に対して実行する（stale real-host evidence は ticket PR を fail させず、RC で検出される）。生成物の依存順: `scripting-adapters/scripts/coverage-claims.mjs` → `scripting-adapters/generated/coverage-claims.json` → `capability-catalog` の入力。`coverage-claims.json` を再生成したら capability-catalog 側で `bun run generate` + `bun run domain-coverage` を実行し `generated/catalog.json` / `generated/domain-coverage.json` を同じ commit に含めること（catalog の drift test が検出するが事後検出のため）。同様に `inventories/*/generated/*` の更新は catalog 再生成を伴う
-- **inventories**: CI `inventories` job が `inventories/tools` / `inventories/scripting` に `bun install --frozen-lockfile` + `bun test` + `bunx tsc --noEmit` を実行し、capability-catalog の入力となる generated JSON の staleness を検出する。両者の `bun run verify`（byte-identical rebuild / citation integrity）は git-ignore された `.reference/` clone・`.cache/` payload が必要で、未 provision 時は明示 skip（`::notice::`、CI runner は Adobe CDN に 403 される）。`inventories/sdk` は package.json を持たず、CI job が `extract-sdk-inventory.test.ts`（bun test）と `coverage-matrix.test.mjs`（node:test）を個別に実行する（Issue #231）
+- **capability-catalog / native-adapter**: `bun install --frozen-lockfile` + `bun test` + `bunx tsc --noEmit` + `bun run verify`。catalog `verify` は ticket-stage 検証（manifest / domain-coverage の byte-identical freshness + drift gate）のみで、candidate-bound conformance gate は含まない — conformance gate（`bun run conformance-gate`）は release candidate 段階で `release-source.yml` が `release-* → main` PR に対して実行する（stale real-host evidence は ticket PR を fail させず、RC で検出される）。生成物の依存順: `scripting-adapters/scripts/coverage-claims.mjs` → `scripting-adapters/coverage-claims.json` → `capability-catalog` の入力。`coverage-claims.json` を再生成したら capability-catalog 側で `bun run generate` + `bun run domain-coverage` を実行し `generated/catalog.json` / `generated/domain-coverage.json` を同じ commit に含めること（catalog の drift test が検出するが事後検出のため）。同様に `inventories/*/generated/*` の更新は catalog 再生成を伴う
+- **inventories**: CI `inventories` job が `inventories/tools` / `inventories/scripting` に `bun install --frozen-lockfile` + `bun test` + `bunx tsc --noEmit` を実行し、capability-catalog の入力となる generated JSON の staleness を検出する。両者の `bun run verify`（byte-identical rebuild / citation integrity）は git-ignore された `.reference/` clone・`.cache/` payload が必要で、未 provision 時は明示 skip（`::notice::`、CI runner は Adobe CDN に 403 される）。`inventories/sdk` は package.json を持たず、CI job が `extract-inventory.test.ts`（bun test）と `coverage-matrix.test.mjs`（node:test）を個別に実行する（Issue #231）
 - **experiments**: read-only-probe は `node:test`（fake responder）。runtime-bridge / native-sdk は host 依存のため CI 対象外、`EVIDENCE.md` が証跡 ledger
-- **静的・衛生系**: `node scripts/verify-skills-lock.mjs`（vendored skills hash + 依存解決）、workflow YAML parse、`xmllint` による CEP manifest XSD 検証（`AE_DEVTOOLS_REQUIRE_XMLLINT=1` で CI hard-fail）
+- **静的・衛生系**: `node scripts/verify-skills.mjs`（vendored skills hash + 依存解決）、workflow YAML parse、`xmllint` による CEP manifest XSD 検証（`AE_DEVTOOLS_REQUIRE_XMLLINT=1` で CI hard-fail）
 
 domain 実装（CLI / JSX toolchain / MCP / VSCode / CEP devkit）は開始済みであり、上記 gate は各 package の現行 toolchain（Node.js ESM + bun）に対応する。framework / runtime / SDK の選定が変わる領域（例: UXP、native plugin）では、current official guidance から **language-specific quality gate** を別途起票し ADR で固定する。
 
@@ -165,7 +165,7 @@ WIP を実 capacity に合わせる。dependency execution 上は次の metadata
 - `stack-ready`: reviewable immutable predecessor snapshot があり dependent work を開始可能
 - `integrated`: ticket changes が target release trunk へ land 済み
 
-Stack 運用の canonical description は [`docs/architecture/ADR-0003-weekly-release-sprint.md`](./architecture/decisions/ADR-0003-weekly-release-sprint.md) を参照。
+Stack 運用の canonical description は [`docs/architecture/ADR-0003-weekly-release-sprint.md`](./adr/ADR-0003-weekly-release-sprint.md) を参照。
 
 ## Engineering decision precedence
 
@@ -182,4 +182,4 @@ Stack 運用の canonical description は [`docs/architecture/ADR-0003-weekly-re
 
 ## Runtime delegation delivery
 
-The task and dependency projection for #425/#426 is [runtime delegation tasks](specs/runtime-delegation/tasks.md). ADR-0018 remains the authority on the responsibility boundary; the task projection fixes the delivery order and acceptance without redefining it.
+The task and dependency projection for #425/#426 is [runtime delegation tasks](runtime-delegation.md). ADR-0018 remains the authority on the responsibility boundary; the task projection fixes the delivery order and acceptance without redefining it.

@@ -14,7 +14,7 @@
  * Actual / Evidence sections of the EXPERIMENT-LOG entry are where
  * the observed value gets recorded.
  */
-#include "lib/util.jsx"
+#include "util.jsx"
 
 try {
   var v = app.version;

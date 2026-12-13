@@ -32,7 +32,7 @@
 - [`docs/architecture/ae-bridge-research.md`](./architecture/ae-bridge-research.md): research 統合
 - [`docs/architecture/research/`](./architecture/research/): research 一次資料 + corrections-01 / 02
 - [`docs/architecture/ADR-0001-runtime-bridge.md`](./architecture/ADR-0001-runtime-bridge.md): Runtime Bridge Architecture（status: **Proposed**。Promote to Accepted は Windows gate 通過後）
-- [`docs/architecture/decisions/`](./architecture/): governance ADRs
+- [`docs/adr/`](./architecture/): governance ADRs
 
 ### 4. Workflow
 

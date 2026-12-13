@@ -14,8 +14,8 @@
  *
  * TS 5.9 removed `target=ES3`; ES5 emit is verified by lintOutput:
  * an actual ES3 grammar parse (acorn ecmaVersion 3) plus a separate
- * ExtendScript runtime-API check (es3-syntax.mjs / es3-api.mjs). See
- * es3-lint.mjs for the guarantee scope — this is a grammar + curated
+ * ExtendScript runtime-API check (syntax.mjs / api.mjs). See
+ * lint.mjs for the guarantee scope — this is a grammar + curated
  * API-table proof, not a proof about every host behavior.
  *
  * Emits `<name>.jsx` + `<name>.jsx.map` (jsx -> bundle) +
@@ -26,7 +26,7 @@
 import ts from "typescript";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { lintSource, lintOutput, hasErrors } from "./es3-lint.mjs";
+import { lintSource, lintOutput, hasErrors } from "./es3/lint.mjs";
 import { bundleProject } from "./bundle.mjs";
 
 export const JSX_TOOLCHAIN = "ae-devtools.jsx-toolchain/v1";

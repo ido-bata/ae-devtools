@@ -16,7 +16,7 @@
  *
  * Both commands are fake-level evidence only: nothing here loads the
  * extension into After Effects. Real load proof stays gated behind
- * LOAD-PROOF.md and an owned AE session.
+ * docs/LOAD-PROOF.md and an owned AE session.
  */
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";

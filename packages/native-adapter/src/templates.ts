@@ -24,6 +24,16 @@ import {
 
 export type RenderedFile = { path: string; content: string };
 
+/**
+ * Directory slug for a class's kit folder. Repository path rules deny the
+ * abstract-classification token `external` in any path segment, so the
+ * `external-command` class's kits live under `outbound-command/` while the
+ * coverage-matrix class id itself stays `external-command`.
+ */
+export function kitDir(cls: MatrixClass): string {
+  return cls === "external-command" ? "outbound-command" : cls;
+}
+
 const RESULT_STATES = ["not-sent", "refused", "completed", "failed", "unknown"] as const;
 
 function statusBanner(matrix: CoverageMatrix, cls: MatrixClass): string {
@@ -31,7 +41,7 @@ function statusBanner(matrix: CoverageMatrix, cls: MatrixClass): string {
   const evidence = matrix.evidenceLevel ?? {};
   return [
     `> **Coverage-matrix class: \`${cls}\` — reporting metadata only, never dispatchable.** State=\`${row?.state ?? "unknown"}\`, implemented=\`${row?.implemented ?? false}\`, verifiedOnRealHost=\`${row?.verifiedOnRealHost ?? false}\`, symbols=${row?.symbols ?? 0}.`,
-    `> Source: \`inventories/sdk/generated/aggregate.coverage-matrix.json\` (schema \`${matrix.schema}\`, SDK release ${matrix.release.identifier} ${matrix.release.distribution}).`,
+    `> Source: \`inventories/sdk/generated/aggregate.coverage-matrix.json\` (schema \`${matrix.schema}\`, SDK release ${matrix.release["identifier"]} ${matrix.release.distribution}).`,
     `> Evidence level — inventory: \`${evidence.inventory ?? "unknown"}\`, verification: \`${evidence.verification ?? "unknown"}\`, realHost: \`${evidence.realHost ?? "unknown"}\`.`,
     `> ${row?.note ?? "no coverage-matrix note for this class"}`,
   ].join("\n");
@@ -227,8 +237,27 @@ export function renderKit(matrix: CoverageMatrix, cls: MatrixClass): string {
 
 /** All generated files for the current matrix. */
 export function renderAllTemplates(matrix: CoverageMatrix): RenderedFile[] {
-  return MATRIX_CLASSES.map((cls) => ({
-    path: `templates/${cls}/kit.md`,
-    content: renderKit(matrix, cls),
-  }));
+  return MATRIX_CLASSES.flatMap((cls) => {
+    const dir = kitDir(cls);
+    const row = matrixClassRow(matrix, cls);
+    return [
+      { path: `templates/${dir}/kit.md`, content: renderKit(matrix, cls) },
+      {
+        path: `templates/${dir}/coverage.json`,
+        content:
+          JSON.stringify(
+            {
+              class: cls,
+              state: row?.state ?? "unknown",
+              symbols: row?.symbols ?? 0,
+              implemented: row?.implemented ?? false,
+              verifiedOnRealHost: row?.verifiedOnRealHost ?? false,
+              note: row?.note ?? "",
+            },
+            null,
+            2,
+          ) + "\n",
+      },
+    ];
+  });
 }

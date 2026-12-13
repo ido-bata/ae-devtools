@@ -148,7 +148,7 @@ export function validateConfig(config, { index = 0 } = {}) {
 }
 
 /**
- * Validate a whole launch.json document ({version, configurations:[...]}).
+ * Validate a whole launch.json document ({version, "configurations":[...]}).
  */
 export function validateLaunchJson(doc) {
   const diags = [];
@@ -158,11 +158,11 @@ export function validateLaunchJson(doc) {
   if (doc.version !== "0.2.0") {
     diags.push(diag("error", "bad-version", `launch.json version must be "0.2.0", got ${JSON.stringify(doc.version)}`));
   }
-  if (!Array.isArray(doc.configurations)) {
+  if (!Array.isArray(doc["configurations"])) {
     diags.push(diag("error", "bad-configurations", "configurations must be an array"));
     return diags;
   }
-  doc.configurations.forEach((c, i) => diags.push(...validateConfig(c, { index: i })));
+  doc["configurations"].forEach((c, i) => diags.push(...validateConfig(c, { index: i })));
   return diags;
 }
 

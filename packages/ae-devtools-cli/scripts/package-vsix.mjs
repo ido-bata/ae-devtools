@@ -11,7 +11,7 @@
  *
  *   stage/
  *     package.json            — vscode-extension manifest with
- *                               main = "./vscode-extension/extension.mjs"
+ *                               main = "./vscode-extension/activate.mjs"
  *     <npm-pack files set>    — the same set `npm pack` ships
  *     node_modules/           — production dependencies (jsonc-parser,
  *                               @ido-bata/ae-a8n, …)
@@ -42,7 +42,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMainEntry } from "../devtools-cli/is-main-entry.mjs";
+import { isMainEntry } from "../core/main-entry.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const PKG_ROOT = resolve(HERE, "..");
@@ -122,7 +122,7 @@ export function stageExtension({ pkgRoot = PKG_ROOT, stageDir } = {}) {
   const manifest = JSON.parse(
     readFileSync(join(pkgRoot, VSCODE_EXTENSION_DIR, "package.json"), "utf8"),
   );
-  manifest.main = `./${VSCODE_EXTENSION_DIR}/extension.mjs`;
+  manifest.main = `./${VSCODE_EXTENSION_DIR}/activate.mjs`;
   manifest.type = "module";
   // vsce only ships node_modules entries for packages declared as
   // `dependencies` of the extension manifest. Mirror the runtime deps
@@ -163,7 +163,7 @@ function main() {
 
   // Sanity: the imports that broke the naive VSIX must resolve now.
   for (const rel of [
-    "vscode-extension/extension.mjs",
+    "vscode-extension/activate.mjs",
     "vscode-extension/controller.mjs",
     "mcp-server/tools.mjs",
     "mcp-server/session.mjs",

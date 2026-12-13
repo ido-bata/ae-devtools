@@ -1,6 +1,6 @@
 /**
  * ae-api.d.ts — GENERATED from inventories/scripting/generated/symbols.json.
- * Regenerate: node packages/ae-devtools-cli/jsx-toolchain/src/gen-ae-types.mjs
+ * Regenerate: node packages/ae-devtools-cli/jsx-toolchain/src/gen-types.mjs
  *
  * HONEST SCOPE: the inventory records symbol NAMES, kinds and access
  * but almost no signatures. Every member is `any`-typed; methods take
@@ -541,7 +541,7 @@ interface AVLayer extends Layer {
   collapseTransformation: any;
   compPointToSource(...args: any[]): any;
   effectsActive: any;
-  environmentLayer: any;
+  "environmentLayer": any;
   frameBlending: any;
   frameBlendingType: any;
   guideLayer: any;
@@ -1253,7 +1253,7 @@ declare enum LightType {
   SPOT,
   POINT,
   AMBIENT,
-  ENVIRONMENT,
+  "ENVIRONMENT",
 }
 
 declare enum LineJoinType {

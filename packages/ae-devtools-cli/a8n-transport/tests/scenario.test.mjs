@@ -8,9 +8,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createJsxRunner } from "../../trusted-execution/runner.mjs";
-import { createA8nTransport } from "../transport.mjs";
+import { createA8nTransport } from "../channel.mjs";
 import { assertSliceOutcomes, runVerticalSlice } from "../scenario.mjs";
-import { createFakeAe } from "./fake-ae.mjs";
+import { createFakeAe } from "./fixtures/fake-ae.mjs";
 
 const PIN = { sessionId: "sess-fake", aeVersion: "99.9.9-fake", dispatchId: "disp-fake" };
 

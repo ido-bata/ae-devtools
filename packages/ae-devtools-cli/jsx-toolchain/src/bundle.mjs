@@ -21,7 +21,7 @@ import { build as esbuild } from "esbuild";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import ts from "typescript";
-import { lintSourceAst } from "./es3-ast.mjs";
+import { lintSourceAst } from "./es3/ast.mjs";
 import { lookup } from "./sourcemap.mjs";
 
 export const BUNDLE_SCHEMA = "ae-devtools.jsx-toolchain.bundle/v1";

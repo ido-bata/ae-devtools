@@ -5,7 +5,7 @@
 関連 canonical:
 
 - [AGENTS.md §10, §14, §17](../AGENTS.md)
-- [`docs/architecture/decisions/ADR-0004-recovery-checkpoint-model.md`](./architecture/decisions/ADR-0004-recovery-checkpoint-model.md)
+- [`docs/adr/ADR-0004-recovery-checkpoint-model.md`](./adr/ADR-0004-recovery-checkpoint-model.md)
 - [`docs/development.md`](./development.md) — ticket branch / Draft PR lifecycle
 - [`docs/release.md`](./release.md) — release branch / release PR の復旧
 
@@ -140,7 +140,7 @@ updated_at
 4. **latest valid checkpoint を読む**
    local Supervisor journal → file system → 過去 checkpoint 候補へ順に降下して最新 valid を読む
 5. **canonical policy / design / decision refs を確認**
-   [`AGENTS.md`](../AGENTS.md), [`docs/vision.md`](./vision.md), [`docs/architecture/decisions/`](./architecture/), [`skills/`](../../skills/) を読む
+   [`AGENTS.md`](../AGENTS.md), [`docs/vision.md`](./vision.md), [`docs/adr/`](./architecture/), [`skills/`](../../skills/) を読む
 6. **active children を Supervisor から再発見**
    `gh api` / Supervisor API / journal から running / completed / failed / orphaned を分類
 7. **checkpoint から workspace を recreate**

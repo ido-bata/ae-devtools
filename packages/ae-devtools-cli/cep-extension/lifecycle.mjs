@@ -1,7 +1,7 @@
 /**
  * lifecycle.mjs — CEP extension install/uninstall/status/log/cleanup
  * (Issue #36). Machine-level operations only: real AE load/reload stays
- * BLOCKED on an owned session (see LOAD-PROOF.md).
+ * BLOCKED on an owned session (see docs/LOAD-PROOF.md).
  *
  * Safety contract:
  *  - installs ONLY into the CEP extensions dir for the given platform
@@ -40,7 +40,7 @@ export function cepExtensionsDir({ platform = process.platform, home = process.e
 }
 
 /** CEPHtmlEngine log dir (panel/JSX-side evidence lives here).
- *  darwin: ~/Library/Logs/CSXS (verified on real host — EVIDENCE.md).
+ *  darwin: ~/Library/Logs/CSXS (verified on real host — docs/EVIDENCE.md).
  *  win32: the user's temp dir. Adobe's CEP Debugging Handbook
  *  (CEP_11.x/CEP_12.x, "Logs Folders") documents the Windows CEP logs
  *  folder as `%temp%` — `CEPHtmlEngine12-<Host>-<ver>-<ext>.log` panel
@@ -246,7 +246,7 @@ export async function collectLogs({ logDir = null, home = process.env.HOME, plat
  * CEP debug-loading of unsigned extensions requires
  * `defaults write com.adobe.CSXS.<n> PlayerDebugMode 1` on macOS —
  * this reports the CURRENT values only; it never writes. The load
- * proof (LOAD-PROOF.md) decides whether setting them is authorized.
+ * proof (docs/LOAD-PROOF.md) decides whether setting them is authorized.
  * Non-darwin / unreadable hosts report `unknown`, never a guess.
  */
 export async function playerDebugModeStatus({ platform = process.platform, run = null } = {}) {

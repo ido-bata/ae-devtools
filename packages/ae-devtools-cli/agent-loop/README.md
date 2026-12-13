@@ -18,7 +18,7 @@ import { createFakeHost, createFakeApp }
   from "@ido-bata/ae-devtools-cli/agent-loop/fake-host";
 ```
 
-Deep imports such as `@ido-bata/ae-devtools-cli/agent-loop/loop.mjs` also work
+Deep imports such as `@ido-bata/ae-devtools-cli/agent-loop/cycle.mjs` also work
 (the package `exports` map keeps `"./*"` passthrough for the other
 modules).
 
@@ -37,7 +37,7 @@ only when `assumeIdempotent: true`.
   `{ok:false,error:{name,message,line,file}}`. Ordinary JS errors
   (TypeError, ReferenceError) occur with real positions — the same
   fields a real host reports via `aeError`.
-- `loop.mjs` — the loop policy described above, delegated to the
+- `cycle.mjs` — the loop policy described above, delegated to the
   canonical trusted-execution runner for dispatch, consent gating,
   reply-identity checks, outcome classification, deadline handling and
   UNKNOWN quarantine.

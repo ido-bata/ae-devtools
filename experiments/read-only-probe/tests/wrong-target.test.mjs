@@ -14,9 +14,9 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import {
   makeChannel, fakeResponder, cleanup, readChannelJson, TOKEN,
-} from "./helpers.mjs";
+} from "./fake-channel.mjs";
 
-const probe = join(import.meta.dirname, "..", "probe.mjs");
+const probe = join(import.meta.dirname, "..", "client.mjs");
 
 /** spawn (not spawnSync): the fake responder needs this loop alive. */
 function run(args) {
@@ -225,7 +225,7 @@ test("unparseable reply → UNKNOWN UNREADABLE_REPLY (quarantine, do not retry)"
   const root = mkdtempSync(join(tmpdir(), "probe-unreadable-"));
   try {
     const { channel } = makeChannel(root);
-    const stopResponder = fakeResponderRaw(channel, (id) => "{not json");
+    const stopResponder = fakeResponderRaw(channel, (_id) => "{not json");
     try {
       const r = await run(["ping", channel, "5000"]);
       assert.equal(r.event.outcome, "UNKNOWN");
@@ -251,7 +251,7 @@ test("environment-proven failure is BLOCKED before anything is written", async (
 });
 
 /** A responder that publishes arbitrary RAW text (not JSON). */
-import { publishResult, publishRawResult, requestIdInbox } from "./helpers.mjs";
+import { publishRawResult, requestIdInbox } from "./fake-channel.mjs";
 function fakeResponderRaw(channel, buildRaw) {
   const timer = setInterval(async () => {
     try {

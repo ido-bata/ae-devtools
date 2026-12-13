@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { createFakeHost, createFakeApp } from "../fake-host.mjs";
 import { loadTrustedCodec } from "../../trusted-execution/runner.mjs";
-import { runDevLoop, regressionCheck, FAKE_SESSION } from "../loop.mjs";
+import { runDevLoop, regressionCheck, FAKE_SESSION } from "../cycle.mjs";
 import { consentScopeFor } from "../../trusted-execution/permissions.mjs";
 import { DiagnosticsSchemaError } from "../../diagnostics/schema.mjs";
 import {

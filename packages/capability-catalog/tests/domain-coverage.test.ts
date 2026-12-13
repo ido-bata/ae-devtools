@@ -20,7 +20,7 @@ const inputs = loadRepoInputs();
 const manifest = buildCatalog(inputs);
 
 function loadDomainFiles(): DomainDefinition[] {
-  const dir = join(REPO_ROOT, "specs/ae-capability-coverage/domains");
+  const dir = join(REPO_ROOT, "specs/domains");
   return readdirSync(dir)
     .filter((f) => f.endsWith(".json"))
     .sort()

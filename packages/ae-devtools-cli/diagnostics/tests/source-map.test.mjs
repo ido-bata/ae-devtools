@@ -53,7 +53,7 @@ function recordWith(source) {
 // --- single-file (build) round-trip ------------------------------------
 
 test("single-file: jsx line maps back to the TS source line with excerpt", () => {
-  // runtime-error.jsx line 3 is `var missing = __toolchainUndeclaredIdentifier;`
+  // runtime-error.jsx line 3 is `var missing = __toolchainUndeclaredId;`
   // which is runtime-error.ts line 3.
   const rec = recordWith({ assetKind: "jsx-script", path: SINGLE_JSX, line: 3 });
   const r = resolveDiagnosticsSource(rec);
@@ -62,7 +62,7 @@ test("single-file: jsx line maps back to the TS source line with excerpt", () =>
   assert.equal(r.maps.bundle, null);
   assert.equal(r.original.file, "runtime-error.ts");
   assert.equal(r.original.line, 3);
-  assert.match(r.original.excerpt, /__toolchainUndeclaredIdentifier/);
+  assert.match(r.original.excerpt, /__toolchainUndeclaredId/);
   assert.equal(r.original.contentAvailable, true);
   // line-only query: first mapped segment on jsx line 3 is genCol 4
   assert.equal(r.hops[0].generated.column, 4);
@@ -121,7 +121,7 @@ test("project: positions can land in a bundled lib file", () => {
   let found = null;
   for (let l = 1; l <= lines.length && !found; l++) {
     const r = resolveGeneratedPosition({ jsxMap, bundleMap, line: l, columnSpecified: false });
-    if (r.status === "mapped" && /greet\.ts$/.test(r.original.file)) found = r;
+    if (r.status === "mapped" && r.original.file.endsWith('greet.ts')) found = r;
   }
   assert.ok(found, "expected some jsx line to map into lib/greet.ts");
   assert.equal(found.original.line >= 1, true);

@@ -9,7 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { closeSessionWithTimeout, DEFAULT_CLOSE_TIMEOUT_MS } from "../session-close.mjs";
-import { openFakeSession } from "../../devtools-cli/fake-session.mjs";
+import { openFakeSession } from "../../core/fake-session.mjs";
 
 test("closeSessionWithTimeout: no session / no close() is not attempted, not a failure", async () => {
   assert.deepEqual(await closeSessionWithTimeout(null), { attempted: false, ok: null, error: null, result: null, timedOut: false });

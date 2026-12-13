@@ -16,9 +16,9 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import {
   makeChannel, requestIdInbox, cleanup, readChannelJson,
-} from "./helpers.mjs";
+} from "./fake-channel.mjs";
 
-const probe = join(import.meta.dirname, "..", "probe.mjs");
+const probe = join(import.meta.dirname, "..", "client.mjs");
 
 function run(args) {
   const result = spawnSync(process.execPath, [probe, ...args], { encoding: "utf8" });

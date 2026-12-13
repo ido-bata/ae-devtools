@@ -6,7 +6,7 @@ const SUPPLIED: CollectSupplied = {
   plugin: {
     name: "ae-a8n-nativeprobe",
     entryPoint: "AEProbePluginEntry",
-    sdkRelease: { identifier: "26.5", distribution: "macOS" },
+    sdkRelease: { "identifier": "26.5", distribution: "macOS" },
   },
   evidence: { debugLogRef: "fixture://run-1", sessionRef: "sess-1" },
 };
@@ -121,7 +121,7 @@ describe("collectProbeResults", () => {
     expect(run.completeness.recordsWellFormed).toBe(true);
     // trailing releases after probe.end belong to the run
     expect(run.calls.filter((c) => c.call === "SPBasicSuite.ReleaseSuite")).toHaveLength(6);
-    expect(run.environment).toEqual({
+    expect(run["environment"]).toEqual({
       driverPluginInitVersion: "13.8",
       driverImplementationVersion: "26.5",
       suppressInteractiveUI: false,

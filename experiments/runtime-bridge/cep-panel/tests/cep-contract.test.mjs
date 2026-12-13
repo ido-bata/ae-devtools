@@ -8,8 +8,8 @@
  * bundle under experiments/runtime-bridge/cep-panel/:
  *
  *   - CSXS/manifest.xml against the vendored official XSD
- *     (schema/ExtensionManifest_v_7_0.xsd — byte-identical copy of the
- *     file vendored in packages/ae-devtools-cli/cep-extension/schema/;
+ *     (ExtensionManifest_v_7_0.xsd — byte-identical copy of the
+ *     file vendored in packages/ae-devtools-cli/cep-extension/templates/;
  *     the experiment keeps its own copy so it stays self-contained)
  *   - official CEP 5+/12 manifest structure (no pre-CEP5 attributes)
  *   - bundled CSInterface.js present and wired in index.html
@@ -31,7 +31,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PANEL = join(HERE, "..");
-const XSD = join(PANEL, "schema", "ExtensionManifest_v_7_0.xsd");
+const XSD = join(PANEL, "CSXS", "ExtensionManifest_v_7_0.xsd");
 const MANIFEST = join(PANEL, "CSXS", "manifest.xml");
 
 const read = (p) => readFile(p, "utf8");
@@ -94,7 +94,7 @@ test("vendored XSD stays byte-identical to the cep-extension copy", async () => 
   // both copies must carry the same official Adobe XSD bytes.
   const { readFile: rf } = await import("node:fs/promises");
   const sibling = join(PANEL, "..", "..", "..",
-    "packages", "ae-devtools-cli", "cep-extension", "schema",
+    "packages", "ae-devtools-cli", "cep-extension", "templates",
     "ExtensionManifest_v_7_0.xsd");
   const [a, b] = await Promise.all([rf(XSD), rf(sibling)]);
   assert.deepEqual(a, b, "cep-panel and cep-extension XSD copies diverged");

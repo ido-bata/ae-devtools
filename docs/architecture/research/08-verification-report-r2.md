@@ -126,7 +126,7 @@ was inspected:
 Probe 10's Actual section contains a real measurement: "Syntax check:
 clean (the server source parses)." This was independently confirmed
 in this verification pass by running `node --check
-node-server/server.js` — it exited 0 with no output. So the
+node-server/main.js` — it exited 0 with no output. So the
 measurement is reproducible and truthful, not fabricated.
 
 However, the run itself is *mechanical* (`node --check` only). It
@@ -248,22 +248,22 @@ crashes":
 
 - `01-version.jsx`: returns `{ version: String(app.version) }` —
   stringifies a primitive. ✔
-- `02-active-item.jsx`: builds an explicit projection object (lines
+- `02-activeItem.jsx`: builds an explicit projection object (lines
   20–38), does **not** stringify `ai` directly. ✔
-- `03-mutate-then-inspect.jsx`: returns scalars and the new comp's
+- `03-mutateInspect.jsx`: returns scalars and the new comp's
   `name` string. ✔
 - `04-exception.jsx`: uses `$.error(...)` to trigger
   `EvalScript_ErrMessage()`, returns nothing. ✔
-- `05-concurrent-A.jsx`: walks `app.project.item(i)` and counts; the
+- `05-concurrent.jsx`: walks `app.project.item(i)` and counts; the
   returned payload is plain JS numbers / strings. ✔
-- `06-concurrent-B.jsx`: returns scalars. ✔
+- `06-concurrent.jsx`: returns scalars. ✔
 - `07-snapshot.jsx`: builds a projection object explicitly with
   `numItems`, `name`, `id`, `width`, etc.; does **not** stringify
   `ai.selectedLayers` directly. ✔
 - `08-identity.jsx`: returns `comp.index`, `comp.id`, `comp.name`,
   `layer.index`, `layer.id`, `layer.name` — scalar properties only.
   ✔
-- `lib/util.jsx` `toJsonSafe` provides a circular-ref / max-depth
+- `util.jsx` `toJsonSafe` provides a circular-ref / max-depth
   replacer (lines 23–41) — defensive, consistent with the
   corrections-02 guidance. ✔
 
@@ -271,7 +271,7 @@ No forbidden pattern was found.
 
 ### Node.js server binds 127.0.0.1 only and uses a token
 
-- `node-server/server.js` line 47: `var HOST = "127.0.0.1"; // loopback
+- `node-server/main.js` line 47: `var HOST = "127.0.0.1"; // loopback
   only; never 0.0.0.0`. ✔
 - Line 48–58: refuses to start without `AE_BRIDGE_TOKEN` env var.
   ✔
@@ -283,7 +283,7 @@ No forbidden pattern was found.
   on overflow. ✔
 - `/healthz` is intentionally token-exempt (line 118–122), with no
   privileged data — acceptable. ✔
-- `node --check node-server/server.js` passes in this verification
+- `node --check node-server/main.js` passes in this verification
   pass. ✔
 
 ### Issues / nits
@@ -376,7 +376,7 @@ of them. Audit:
 
 | Vision item | Pre-decided by ADR or experiment? |
 |---|---|
-| コア層・daemon の実装言語 (TypeScript / Rust / Node.js) | **Not pre-decided.** ADR line 184 ("Rust-vs-TypeScript is not decided by this ADR") and line 342 ("Rust-vs-TypeScript belongs to a future ADR") explicitly defer. The Node.js stub in `experiments/runtime-bridge/node-server/server.js` is a *probe* demonstrating the contract, not the actual implementation. The package.json name includes the literal word "stub". Acceptable. ✔ |
+| コア層・daemon の実装言語 (TypeScript / Rust / Node.js) | **Not pre-decided.** ADR line 184 ("Rust-vs-TypeScript is not decided by this ADR") and line 342 ("Rust-vs-TypeScript belongs to a future ADR") explicitly defer. The Node.js stub in `experiments/runtime-bridge/node-server/main.js` is a *probe* demonstrating the contract, not the actual implementation. The package.json name includes the literal word "stub". Acceptable. ✔ |
 | MCP Server の実装言語・トランスポート | Not pre-decided. ADR §Consequences Neutral line 343–346 explicitly defers "which of these become MCP tools is an MCP-layer decision and explicitly not pre-decided here." ✔ |
 | VSCode Extension の内部構造 | Not pre-decided. ADR §Consequences Neutral line 348 explicitly lists it as "untouched; this ADR does not extend scope into them." ✔ |
 | AE との通信方式 | The ADR adopts M1+M3 (CEP + daemon), but this is the binding architecture decision the ADR exists to make, not an undecided item from vision.md. ✔ |

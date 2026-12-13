@@ -9,14 +9,14 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { promotionViolations } from "../src/evidence.ts";
-import { importScripting, parseRealHostClaims } from "../src/import-scripting.ts";
-import { importSdkAggregate, importSdkRows } from "../src/import-sdk.ts";
+import { promotionViolations } from "../src/acceptance/evidence.ts";
+import { importScripting, parseRealHostClaims } from "../src/ingest/import-scripting.ts";
+import { importSdkAggregate, importSdkRows } from "../src/ingest/import-sdk.ts";
 import {
   buildScriptingIndex,
   importSemanticOperations,
   importToolOperations,
-} from "../src/import-tools.ts";
+} from "../src/ingest/import-tools.ts";
 import { parseCapabilityId } from "../src/ids.ts";
 
 const repoRoot = join(import.meta.dir, "../../..");
@@ -41,7 +41,7 @@ const semantics = load<SemanticInput["semantics"]>(
   "inventories/tools/generated/semantics.json",
 );
 const snapshot = load<ToolsInput["snapshot"]>(
-  "inventories/tools/snapshot/tools.json",
+  "inventories/tools/snapshot.json",
 );
 
 const tools = importToolOperations({ operations, snapshot });
@@ -304,10 +304,10 @@ describe("scripting index for cross-source links", () => {
 
 describe("parseRealHostClaims (Issue #230)", () => {
   const good = {
-    schema: "ae-devtools.real-host-claims/v1",
+    schema: "ae-devtools.real-claims/v1",
     claims: {
       "ae.scripting.app.open": {
-        darwin: { ref: "packages/capability-catalog/evidence/conformance/run-x" },
+        darwin: { ref: "docs/evidence/conformance/run-x" },
       },
     },
   };

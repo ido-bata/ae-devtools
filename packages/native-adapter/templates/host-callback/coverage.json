@@ -1,0 +1,8 @@
+{
+  "class": "host-callback",
+  "state": "inventory-only",
+  "symbols": 153,
+  "implemented": false,
+  "verifiedOnRealHost": false,
+  "note": "Callback slots/types enumerated. Lifetime/thread-safety rules documented, unexercised."
+}

@@ -11,7 +11,7 @@
     "vscode": "^1.102.0",
     "node": ">=22"
   },
-  "main": "./extension.mjs",
+  "main": "./activate.mjs",
   "activationEvents": [
     "onCommand:ae-devtools.discover",
     "onCommand:ae-devtools.inspect",

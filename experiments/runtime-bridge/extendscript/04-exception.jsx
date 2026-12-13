@@ -18,7 +18,7 @@
  * We do NOT catch the throw inside the probe on purpose; the
  * failure must propagate to the engine boundary.
  */
-#include "lib/util.jsx"
+#include "util.jsx"
 
 // We can't `throw new Error(...)` because ExtendScript's Error
 // constructor behaves inconsistently across engine builds. The

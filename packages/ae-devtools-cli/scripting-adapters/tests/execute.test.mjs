@@ -861,7 +861,7 @@ test("issue #293 batch: itemRef id/path resolves duplicate names safely", async 
 
   // Duplicate folder names make a path segment ambiguous even when the leaf is unique.
   const h1 = await go("item.addFolder", { name: "H" }, mut);
-  const h2 = await go("item.addFolder", { name: "H" }, mut);
+  await go("item.addFolder", { name: "H" }, mut);
   await go("item.setParentFolder", { name: { id: cf.result.id }, type: "CompItem", parentFolder: { id: h1.result.id } }, mut);
   assert.equal((await go("item.addComp", { name: "X", width: 10, height: 10, pixelAspect: 1, duration: 1, frameRate: 30, parentFolder: { id: h1.result.id } }, mut)).outcome, "COMPLETED");
   const ambPath = await go("item.setLabel", { name: { name: "X", path: ["H"] }, type: "CompItem", label: 6 }, mut);

@@ -1,0 +1,8 @@
+{
+  "class": "in-host-plugin-command",
+  "state": "inventory-only",
+  "symbols": 131,
+  "implemented": false,
+  "verifiedOnRealHost": false,
+  "note": "In-plugin command surface enumerated. Not reachable from devtools yet."
+}

@@ -124,10 +124,10 @@ export function resolveDescriptor(descriptor, snapshot) {
  */
 export function guardMutation(input) {
   const { descriptor, snapshot, projectIdentity } = input ?? {};
-  if (snapshot?.projectIdentity == null) {
+  if (snapshot?.projectIdentity === null || snapshot?.projectIdentity === undefined) {
     return { status: "refused", reason: "PROJECT_UNKNOWN", detail: "snapshot carries no project identity" };
   }
-  if (projectIdentity == null) {
+  if (projectIdentity === null || projectIdentity === undefined) {
     return { status: "refused", reason: "PROJECT_UNKNOWN", detail: "dispatch carries no project identity" };
   }
   if (projectIdentity !== snapshot.projectIdentity) {

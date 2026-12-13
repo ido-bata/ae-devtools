@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "description": "Minimal loopback HTTP daemon stub for ae-devtools. Token-gated, binds 127.0.0.1 only. No panel forwarding in this stub; see ../EXPERIMENT-LOG.md Probe 10.",
-  "main": "server.js",
+  "main": "main.js",
   "scripts": {
-    "start": "node server.js",
-    "check": "node --check server.js",
-    "test": "node --check server.js"
+    "start": "node main.js",
+    "check": "node --check main.js",
+    "test": "node --check main.js"
   },
   "engines": {
     "node": ">=18.0.0"

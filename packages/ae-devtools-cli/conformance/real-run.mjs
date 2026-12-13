@@ -50,23 +50,23 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 
-import { openRealRunSession } from "../dev-loop/real-run-session.mjs";
+import { openRealRunSession } from "../dev-loop/real-session.mjs";
 import { runVerticalSlice, assertSliceOutcomes } from "../a8n-transport/scenario.mjs";
 import { createJsxRunner } from "../trusted-execution/runner.mjs";
 import { runOperation } from "../scripting-adapters/execute.mjs";
 import { buildFile } from "../jsx-toolchain/src/build.mjs";
 import { lookup } from "../jsx-toolchain/src/sourcemap.mjs";
-import { arg } from "../devtools-cli/argv.mjs";
-import { isMainEntry } from "../devtools-cli/is-main-entry.mjs";
+import { arg } from "../core/argv.mjs";
+import { isMainEntry } from "../core/main-entry.mjs";
 import {
   MAIN_EXE,
   aeProcessSnapshot,
   createEvalDispatch,
   gitHeadAndDirty,
   isCleanTimeoutProbe,
-} from "../devtools-cli/real-run-kit.mjs";
+} from "../core/real-kit.mjs";
 
 const HERE = dirname(new URL(import.meta.url).pathname);
 const FIXTURES = join(HERE, "..", "jsx-toolchain", "fixtures");
@@ -428,7 +428,7 @@ export async function main() {
       if (badBuild.status === "ok") {
         const j3 = await jsxDispatch(badBuild.output, `conf-jsx-bad-${Date.now().toString(36)}`);
         const hostLine = j3.error?.line ?? null;
-        const mapped = hostLine != null ? lookup(badBuild.map, hostLine, 1e9) : null;
+        const mapped = hostLine !== null && hostLine !== undefined ? lookup(badBuild.map, hostLine, 1e9) : null;
         step("jsx.dispatch.runtime-error", {
           ok: j3.outcome === "FAILED",
           outcome: j3.outcome,
@@ -437,7 +437,7 @@ export async function main() {
           hostLine,
         });
         step("jsx.sourcemap.to-source", {
-          ok: mapped != null && mapped.line === 3 && /runtime-error\.ts$/.test(mapped.source ?? ""),
+          ok: mapped !== null && mapped !== undefined && mapped.line === 3 && /runtime-error\.ts$/.test(mapped.source ?? ""),
           mapped,
         });
         evidence.jsx = {

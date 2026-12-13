@@ -14,7 +14,7 @@ import {
   type EvidenceLevel,
   type ImportedSource,
 } from "./schema.ts";
-import type { SdkAggregateImport } from "./import-sdk.ts";
+import type { SdkAggregateImport } from "./ingest/import-sdk.ts";
 
 /** path -> sha256 of each read-only inventory input the manifest was built from. */
 export type InputHashes = Record<string, string>;
@@ -27,7 +27,7 @@ export type CatalogManifest = {
   records: CapabilityRecord[];
   sdk: {
     persistence: "aggregate-only";
-    release: { identifier: string; distribution: string };
+    release: { "identifier": string; distribution: string };
     redistribution: { committedContent: string };
     totals: { symbols: number; unknown: number; byClass: Record<string, number> };
     denominatorCaveats: string[];

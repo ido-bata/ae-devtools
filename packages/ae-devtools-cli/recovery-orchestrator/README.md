@@ -58,7 +58,7 @@ lease + dialog classes).
 
 `await-original` | `quarantined` | `refused` | `residue` | `clean` |
 `crash-verified` | `crash-unconfirmed` | `crash-suspect` | `unknown` —
-see `orchestrator.mjs` header for semantics.
+see `engine.mjs` header for semantics.
 
 ## Diagnostics integration (Issue #155)
 

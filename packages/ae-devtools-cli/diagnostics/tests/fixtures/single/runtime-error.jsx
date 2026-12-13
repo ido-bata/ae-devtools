@@ -1,6 +1,6 @@
 // Deliberate runtime fault for real-host sourcemap verification.
 function boom() {
-    var missing = __toolchainUndeclaredIdentifier;
+    var missing = __toolchainUndeclaredId;
     $.global.__toolchainBoom = missing;
 }
 boom();

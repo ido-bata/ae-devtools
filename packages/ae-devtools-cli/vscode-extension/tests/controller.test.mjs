@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createController, EXTENSION_SCHEMA } from "../controller.mjs";
-import { openFakeSession } from "../../devtools-cli/fake-session.mjs";
-import { reapRun } from "../../devtools-cli/session-guard.mjs";
+import { openFakeSession } from "../../core/fake-session.mjs";
+import { reapRun } from "../../core/session-guard.mjs";
 
 function recordingUi(answers = {}) {
   const prompts = [];
@@ -156,7 +156,7 @@ test("execute → verify completes on the fake session with fake evidence level"
   const spy = factorySpy();
   const c = createController({ sessionFactory: spy.factory, ui: recordingUi() });
   const ex = await c.execute({ opId: "read.projectSummary", args: {} });
-  assert.equal(ex.outcome === "ok" || ex.result?.ok === true || ex.status === "ok" || ex.outcome != null, true);
+  assert.equal(ex.outcome === "ok" || ex.result?.ok === true || ex.status === "ok" || (ex.outcome !== null && ex.outcome !== undefined), true);
   assert.equal(ex.session.evidenceLevel, "fake/mock only");
   const vf = await c.verify();
   assert.equal(vf.session.evidenceLevel, "fake/mock only");

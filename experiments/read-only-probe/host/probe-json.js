@@ -83,7 +83,7 @@ var ProbeJson = (function () {
         var keys = [];
         var k;
         for (k in value) {
-          if (value.hasOwnProperty(k) &&
+          if (has(value, k) &&
               typeof value[k] !== "function" && value[k] !== undefined) {
             keys.push(k);
           }

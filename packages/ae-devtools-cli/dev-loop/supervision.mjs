@@ -4,7 +4,7 @@
  *
  * dev-loop surfaces (CLI, MCP, VSCode) never implement GUI probing,
  * dialog pressing or recovery policy. They consume the ae-a8n durable
- * supervision contract through a8n-transport/supervision.mjs and attach
+ * supervision contract through a8n-transport/lifecycle/supervision.mjs and attach
  * an honest snapshot to evidence/diagnostics payloads:
  *
  *   - the snapshot records phase + observation health + the structured
@@ -24,7 +24,7 @@ import {
   supervisionStatePath,
   sessionDirFor,
   waitForSupervisionPhase,
-} from "../a8n-transport/supervision.mjs";
+} from "../a8n-transport/lifecycle/supervision.mjs";
 
 export {
   aeA8nModuleFor,
@@ -137,7 +137,7 @@ function guardUnavailableSnapshot(reason, code = null) {
 /**
  * Re-validate an attached session's target identity through the SAME
  * `targetGuard` runOperation invokes before mutating dispatches
- * (a8n-transport/attached-session.mjs revalidateTarget: census,
+ * (a8n-transport/lifecycle/attached-session.mjs revalidateTarget: census,
  * pid/start-stamp, version, project — fail closed on ambiguity). The
  * guard itself performs only ae-a8n attested reads; it never mutates.
  *

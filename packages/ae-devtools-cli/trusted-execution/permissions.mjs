@@ -147,7 +147,7 @@ export function argumentHash(args) {
  * re-computes the scope inside authorizeExecution and refuses on any
  * difference, so every site that builds a scope for presentation MUST
  * produce byte-identical args — execute.mjs (adapter layer),
- * real-run-kit.mjs (real-run drivers) and scenario.mjs (slice harness)
+ * real-kit.mjs (real-run drivers) and scenario.mjs (slice harness)
  * all call this instead of hand-building the object.
  *
  * @param {string} source — ExtendScript source being dispatched
@@ -284,7 +284,7 @@ export function authorizeExecution(input) {
     }
   }
 
-  if (input.consent == null || typeof input.consent !== "object") {
+  if (input.consent === null || input.consent === undefined || typeof input.consent !== "object") {
     return refuse("CONSENT_REQUIRED", `${cls} dispatch requires a consent token`);
   }
   const presented = input.consent.scope;

@@ -103,7 +103,7 @@ through the suite releases. `k=v` suffixes carry observed scalars
 (`value=`, composite `v=`) or call context (`suite=`, `version=`,
 `i=`). `AEGP_WriteToDebugLog` cannot self-evidence — its evidence is
 the existence of the run's output. The result contract these lines
-feed is `specs/ae-capability-coverage/contracts/native-probe-result.md`
+feed is `specs/contracts/native-probe-result.md`
 (branch `19`).
 
 The probe registers **no menu commands** (unlike `ProjDumper`): the
@@ -193,7 +193,7 @@ NativeProbe.plugin/Contents/
 └── _CodeSignature/          # ad-hoc signature
 ```
 
-`ProbePiPL.r` + `plugin-Info.plist` are original files in this
+`ProbePiPL.r` + `Info.plist` are original files in this
 directory; SDK headers (`Examples/Headers`) are referenced at build
 time only and never committed. The PiPL declares only the entry
 point — idle hooks are registered at runtime via

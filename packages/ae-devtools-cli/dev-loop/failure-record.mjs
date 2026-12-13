@@ -4,7 +4,7 @@
  *
  * Single implementation of the "failed dispatch becomes an
  * ae-devtools.diagnostics/v1 record" mapping, generalized from
- * devtools-cli/diagnostics.mjs recordForFailure (Issue #103/#127) so
+ * core/diagnostics.mjs recordForFailure (Issue #103/#127) so
  * the CLI evidence block, the MCP isError path and the VSCode
  * Problems-panel collector all consume identical semantics:
  *

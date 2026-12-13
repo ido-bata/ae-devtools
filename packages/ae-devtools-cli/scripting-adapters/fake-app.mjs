@@ -24,7 +24,7 @@ class FootageItem extends AVItem {
   get proxySource() {
     return this.__proxySource === undefined ? null : this.__proxySource;
   }
-  __makeFileProxySource(file, isSequence) {
+  makeFileProxySource(file, isSequence) {
     const s = new FileSource();
     Object.assign(s, {
       file: { fsName: String(file.fsName) },
@@ -47,7 +47,7 @@ class FootageItem extends AVItem {
     if (file.exists === false) {
       throw new Error("fake-app: proxy file not found: " + file.fsName);
     }
-    this.__proxySource = this.__makeFileProxySource(file, false);
+    this.__proxySource = this.makeFileProxySource(file, false);
     this.useProxy = true;
   }
   setProxyWithSequence(file, forceAlphabetical) {
@@ -186,12 +186,12 @@ function setItemParent(item, folder) {
   if (!(folder instanceof FolderItem)) throw new Error("fake-app: parentFolder must be a FolderItem");
   if (folder.__removed) throw new Error("fake-app: parent folder has been removed");
   if (folder === item) throw new Error("fake-app: item cannot be its own parentFolder");
-  for (var cur = folder; cur; cur = cur.__parent) {
+  for (let cur = folder; cur; cur = cur.__parent) {
     if (cur === item) throw new Error("fake-app: parentFolder would create a cycle");
   }
-  var old = item.__parent;
+  const old = item.__parent;
   if (old !== null && old !== undefined && old.__children) {
-    var oi = old.__children.indexOf(item);
+    const oi = old.__children.indexOf(item);
     if (oi >= 0) old.__children.splice(oi, 1);
   }
   item.__parent = folder;
@@ -201,7 +201,7 @@ function setItemParent(item, folder) {
 function collectItemTree(item, out) {
   out.push(item);
   if (item instanceof FolderItem && item.__children) {
-    for (var i = 0; i < item.__children.length; i++) collectItemTree(item.__children[i], out);
+    for (let i = 0; i < item.__children.length; i++) collectItemTree(item.__children[i], out);
   }
   return out;
 }
@@ -209,29 +209,29 @@ function collectItemTree(item, out) {
 function removeItemTree(item) {
   if (item.__removed) throw new Error("fake-app: item has been removed");
   if (item.__isRoot) throw new Error("fake-app: project root folder cannot be removed");
-  var doomed = collectItemTree(item, []);
-  for (var i = 0; i < doomed.length; i++) {
-    var d = doomed[i];
+  const doomed = collectItemTree(item, []);
+  for (let i = 0; i < doomed.length; i++) {
+    const d = doomed[i];
     d.__removed = true;
-    var p = d.__parent;
+    const p = d.__parent;
     if (p !== null && p !== undefined && p.__children) {
-      var pi = p.__children.indexOf(d);
+      const pi = p.__children.indexOf(d);
       if (pi >= 0) p.__children.splice(pi, 1);
     }
-    var o = d.__owner;
+    const o = d.__owner;
     if (o) {
-      var oi = o.indexOf(d);
+      const oi = o.indexOf(d);
       if (oi >= 0) o.splice(oi, 1);
     }
   }
-  for (var j = 0; j < doomed.length; j++) {
+  for (let j = 0; j < doomed.length; j++) {
     if (doomed[j].__children) doomed[j].__children.length = 0;
   }
 }
 
 function panelOrderItems(folder, out) {
-  for (var i = 0; i < folder.__children.length; i++) {
-    var child = folder.__children[i];
+  for (let i = 0; i < folder.__children.length; i++) {
+    const child = folder.__children[i];
     out.push(child);
     if (child instanceof FolderItem) panelOrderItems(child, out);
   }
@@ -345,7 +345,7 @@ function cloneMarkerValue(mv) {
 
 function copyMarkers(srcProp, dstProp) {
   if (srcProp === null || srcProp === undefined) return;
-  for (var i = 1; i <= srcProp.numKeys; i++) {
+  for (let i = 1; i <= srcProp.numKeys; i++) {
     dstProp.setValueAtTime(srcProp.keyTime(i), cloneMarkerValue(srcProp.keyValue(i)));
   }
 }
@@ -381,7 +381,7 @@ function makePropGroup(matchName, name) {
         return g.__kids[ref - 1];
       }
       const hits = [];
-      for (var i = 0; i < g.__kids.length; i++) {
+      for (let i = 0; i < g.__kids.length; i++) {
         if (g.__kids[i].matchName === ref || g.__kids[i].name === ref) hits.push(g.__kids[i]);
       }
       if (hits.length === 1) return hits[0];
@@ -437,7 +437,7 @@ function cloneVectorValue(v) {
 function clonePropNode(node) {
   if (node.__kids !== undefined) {
     const g = makePropGroup(node.matchName, node.name);
-    for (var i = 0; i < node.__kids.length; i++) g.__kids.push(clonePropNode(node.__kids[i]));
+    for (let i = 0; i < node.__kids.length; i++) g.__kids.push(clonePropNode(node.__kids[i]));
     g.numProperties = g.__kids.length;
     return g;
   }
@@ -495,7 +495,7 @@ function makeProperty(value, opts = {}) {
     },
     // Real API: time-based keyframing adds or updates the key at t.
     setValueAtTime(t, v) {
-      for (var i = 0; i < this.__keys.length; i++) {
+      for (let i = 0; i < this.__keys.length; i++) {
         if (this.__keys[i].time === t) {
           this.__keys[i].value = Array.isArray(v) ? v.slice() : v;
           this.value = this.__keys[i].value;
@@ -574,10 +574,10 @@ function makeProperty(value, opts = {}) {
     // read-back for contract tests — not motion-accurate sampling).
     // Documented signature is valueAtTime(time, preExpression); the fake
     // never applies expressions here, matching preExpression=false.
-    valueAtTime(t, preExpression) {
+    valueAtTime(t, _preExpression) {
       if (this.numKeys === 0) return Array.isArray(this.value) ? this.value.slice() : this.value;
-      var v = this.__keys[0].value;
-      for (var i = 0; i < this.__keys.length; i++) {
+      let v = this.__keys[0].value;
+      for (let i = 0; i < this.__keys.length; i++) {
         if (this.__keys[i].time <= t) v = this.__keys[i].value;
         else break;
       }
@@ -599,7 +599,7 @@ function makeProperty(value, opts = {}) {
 // Minimal Effect Parade group: addProperty(matchName) like real AE.
 const KNOWN_EFFECTS = ["ADBE Gaussian Blur 2", "ADBE Tint", "ADBE Drop Shadow", "ADBE Linear Wipe"];
 
-function makeFxGroup(layer) {
+function makeFxGroup(_layer) {
   const fx = [];
   return {
     __list: fx,
@@ -822,7 +822,7 @@ function makeLayer(name, comp, kind) {
             if (sub === "ADBE Anchor Point" || sub === "Anchor Point") return makeProperty([0, 0], { matchName: sub });
             throw new Error("fake-app: no such transform property " + sub);
           },
-          addProperty(mn) { throw new Error("fake-app: cannot add property to transform group"); },
+          addProperty(_mn) { throw new Error("fake-app: cannot add property to transform group"); },
         };
       }
       if (group === "ADBE Effect Parade" || group === "Effects") {
@@ -928,7 +928,7 @@ function makeLayer(name, comp, kind) {
     get() { return layer.__parent; },
     set(p) {
       if (p === layer) throw new Error("fake-app: layer cannot parent itself");
-      for (var cur = p; cur; cur = cur.__parent) {
+      for (let cur = p; cur; cur = cur.__parent) {
         if (cur === layer) throw new Error("fake-app: parenting would create a cycle");
       }
       layer.__parent = p;
@@ -1023,7 +1023,7 @@ function makeComp(name, w, h, par, dur, owner, parent) {
     configurable: true,
   });
   comp.layers = collection(comp.__layers, {
-    addNull(d) {
+    addNull(_d) {
       const l = makeLayer("Null " + (comp.__layers.length + 1), comp, "null");
       comp.__layers.push(l);
       comp.__reindex();
@@ -1344,7 +1344,7 @@ export function createAdapterFakeApp() {
     return items[index - 1];
   };
   project.itemByID = function projectItemByID(id) {
-    for (var i = 0; i < items.length; i++) {
+    for (let i = 0; i < items.length; i++) {
       if (items[i].id === id) return items[i];
     }
     return null;

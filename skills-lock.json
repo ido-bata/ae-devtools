@@ -107,11 +107,13 @@
       "computedHash": "b502610405fc46bf7586fdd05e0a9fef8a119c445d7d36ef8b4bf26df32094e8"
     },
     "quality-gate": {
-      "source": "rebuildup/project-init",
-      "commit": "285b139b01c199d3d4135d90f3cc3f6a932eff3b",
-      "sourceType": "github",
+      "commit": "a62e7fe6925d562abbb9c050d168265e5b6a9a3f",
+      "computedHash": "37fe6a70fc60365c0e3fd49a51b81a6d21aae98ce0925d298ba0f5524876408d",
+      "installMode": "copy",
+      "ref": "v0.17.1",
       "skillPath": "skills/quality-gate/SKILL.md",
-      "computedHash": "12f2423475c521bc6f199330087c6d80fe8e00d2f1ccf9e4524eb5e254c1d5f1"
+      "source": "rebuildup/aude-skills",
+      "sourceType": "github"
     },
     "sandbox-runtime": {
       "source": "rebuildup/project-init",

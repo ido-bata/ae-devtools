@@ -101,7 +101,7 @@ The flawed evidence files were discarded before rerun.
 
 ## Acceptance-hardening changes (this branch, fake-tested)
 
-- `transport.mjs`: ae-a8n wraps driver errors in `AfterEffectsError`, so
+- `channel.mjs`: ae-a8n wraps driver errors in `AfterEffectsError`, so
   classification now walks the `cause` chain — `TimeoutError` /
   `ProtocolError` / `ScriptInvocationError` → UNKNOWN (never resent);
   proved-not-sent names (incl. `MacSessionError`,
@@ -216,7 +216,7 @@ Environment: macOS arm64, Node v26.13.1, AE 2026 = `26.5.3x9` (build 9).
 - `package.json` pins `"@ido-bata/ae-a8n": "0.2.0"` exactly; a fresh
   `npm install` resolved `node_modules/@ido-bata/ae-a8n@0.2.0` from
   the registry tarball above (lockfile `resolved`/`integrity` match).
-- `ae-devtools doctor` (re-run: `node devtools-cli/cli.mjs doctor`) reports
+- `ae-devtools doctor` (re-run: `node core/cli.mjs doctor`) reports
   `resolvable: true`, `source: npm:@ido-bata/ae-a8n`,
   `version: 0.2.0`, `contractOk: true`, `missing: []`; the 21-check
   handshake battery is green without contacting AE.
@@ -228,12 +228,12 @@ Environment: macOS arm64, Node v26.13.1, AE 2026 = `26.5.3x9` (build 9).
   captured FAILED then fix rerun COMPLETED with verify counters 1→2,
   `close: {quit: true}`, `assertionViolations: []`,
   `contractViolations: []`.
-- `jsx-toolchain/evidence/jsx-2026-registry-020.json` — **PASS
+- `docs/evidence/ae-devtools-cli/jsx-toolchain/jsx-2026-registry-020.json` — **PASS
   (AE 2026)**: build/dispatch/verify, sourcemap host-error→TS-source
   mapping, deliberate runtime-error diagnose→fix→rerun→read-back;
   session step records `aeA8nSource: npm:@ido-bata/ae-a8n`,
   `aeA8nHead: 0.2.0`, ownership `owned`, AE `26.5.3x9`.
-- `mcp-server/evidence/mcp-real-registry-020-2026.json` — **PASS
+- `docs/evidence/ae-devtools-cli/mcp-server/mcp-real-registry-020-2026.json` — **PASS
   (AE 2026)**: stdio MCP initialize → `ae_discover` → `ae_execute`
   `item.addComp` COMPLETED → `ae_verify` `read.projectSummary`
   COMPLETED; session records `ownership: owned`,
@@ -254,5 +254,5 @@ panel, and SDK/CEP/UXP surfaces remain unverified (Issue #21,
 
 The #366 attach pre-flight / project-pin / comp-layer-loop real-host runs are
 CLI `--out` artifacts (`ae-devtools.cli.run/v1`), not `a8n-transport`
-real-run records, so they live under `../devtools-cli/evidence/` and are
-documented in `../devtools-cli/EVIDENCE.md`.
+real-run records, so they live under `docs/evidence/ae-devtools-cli/core/` and are
+documented in `../core/EVIDENCE.md`.

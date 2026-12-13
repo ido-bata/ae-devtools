@@ -17,14 +17,14 @@ const hasBridge = existsSync(join(REFERENCE_ROOT, "..", "experiments", "runtime-
 describe.skipIf(!hasA8n)("ae-a8n adapter", () => {
   let rows: OperationRow[] = [];
   test("extracts the 26 host dispatch methods", async () => {
-    const { extract } = await import("../scripts/adapters/ae-a8n.ts");
+    const { extract } = await import("../scripts/adapters/first-party/ae-a8n.ts");
     rows = extract();
     expect(rows.length).toBe(26);
   });
 
   test("access split matches the source reading: 12 read / 5 write / 9 execute / 0 unknown", async () => {
     if (rows.length === 0) {
-      const { extract } = await import("../scripts/adapters/ae-a8n.ts");
+      const { extract } = await import("../scripts/adapters/first-party/ae-a8n.ts");
       rows = extract();
     }
     const count = (a: string) => rows.filter((r) => r.access === a).length;
@@ -36,7 +36,7 @@ describe.skipIf(!hasA8n)("ae-a8n adapter", () => {
 
   test("review-critical rows are classified from behaviour", async () => {
     if (rows.length === 0) {
-      const { extract } = await import("../scripts/adapters/ae-a8n.ts");
+      const { extract } = await import("../scripts/adapters/first-party/ae-a8n.ts");
       rows = extract();
     }
     const byName = new Map(rows.map((r) => [r.name, r]));
@@ -53,7 +53,7 @@ describe.skipIf(!hasA8n)("ae-a8n adapter", () => {
 
   test("definition and implementation citations resolve in the same file", async () => {
     if (rows.length === 0) {
-      const { extract } = await import("../scripts/adapters/ae-a8n.ts");
+      const { extract } = await import("../scripts/adapters/first-party/ae-a8n.ts");
       rows = extract();
     }
     for (const row of rows) {
@@ -67,7 +67,7 @@ describe.skipIf(!hasA8n)("ae-a8n adapter", () => {
 
 describe.skipIf(!hasBridge)("ae-devtools runtime-bridge adapter", () => {
   test("extracts the probes and server endpoints", async () => {
-    const { extract } = await import("../scripts/adapters/ae-devtools.ts");
+    const { extract } = await import("../scripts/adapters/first-party/ae-devtools.ts");
     const rows = extract();
     expect(rows.length).toBe(10);
     for (const row of rows) {

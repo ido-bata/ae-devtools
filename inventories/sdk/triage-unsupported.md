@@ -2,7 +2,7 @@
 
 - Status: **Provisional**, source-reviewed only. No AE execution.
 - Parent inventory: [README.md](README.md); aggregate: [generated/aggregate.json](generated/aggregate.json).
-- Method: per-symbol rows regenerated locally with `inventories/sdk/scripts/extract-sdk-inventory.ts --headers <SDK>/Examples/Headers` into the git-ignored `.local/symbols.json`; each candidate below was then re-read in its header context. Per-symbol detail stays local per the redistribution rules — this document records **name + header:line + disposition**, the same citation granularity the operation registry uses.
+- Method: per-symbol rows regenerated locally with `inventories/sdk/scripts/extract-inventory.ts --headers <SDK>/Examples/Headers` into the git-ignored `.local/symbols.json`; each candidate below was then re-read in its header context. Per-symbol detail stays local per the redistribution rules — this document records **name + header:line + disposition**, the same citation granularity the operation registry uses.
 
 ## Aggregate verification (552 symbols)
 

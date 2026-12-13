@@ -65,17 +65,17 @@ import {
   observeScreen,
   runTimeoutRecovery,
   verifyHostExit,
-} from "./orchestrator.mjs";
-import { resolveAeA8n } from "../a8n-transport/ae-a8n-resolve.mjs";
-import { supervisionReportFor } from "../a8n-transport/supervision.mjs";
+} from "./engine.mjs";
+import { resolveAeA8n } from "../a8n-transport/resolver.mjs";
+import { supervisionReportFor } from "../a8n-transport/lifecycle/supervision.mjs";
 import {
   RUNS_DIR,
   RUN_ID_RE,
   pidAlive,
   pidLiveness,
   processStartStampSync,
-} from "../devtools-cli/session-guard.mjs";
-import { parseArgs } from "../devtools-cli/argv.mjs";
+} from "../core/session-guard.mjs";
+import { parseArgs } from "../core/argv.mjs";
 
 // --reports-dir/--sentry-dir are repeatable (Issue #197 shared parser).
 const MULTI_FLAGS = ["reports-dir", "sentry-dir"];
@@ -144,7 +144,7 @@ function assertA8nSurface(mod, command) {
   const missing = required.filter((name) => {
     const v = mod[name];
     // `typeof null === "object"` — a null export must not pass (Issue #234).
-    return v == null || (typeof v !== "function" && typeof v !== "object");
+    return v === null || v === undefined || (typeof v !== "function" && typeof v !== "object");
   });
   if (missing.length > 0) {
     const e = new Error(
@@ -171,7 +171,7 @@ async function loadA8n(root, command) {
     }
   }
   // Shared resolver (Issue #253): same root-vs-npm mechanics as
-  // a8n-transport/session.mjs and compat.mjs's probe — this lane keeps
+  // a8n-transport/lifecycle/session.mjs and compat.mjs's probe — this lane keeps
   // only its own per-command export-surface gate on top.
   const { mod } = await resolveAeA8n({ aeA8nRoot: root });
   return assertA8nSurface(mod, command);

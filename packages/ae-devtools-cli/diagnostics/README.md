@@ -6,7 +6,7 @@
 > It is not a transport, not a UI surface, and not real-host evidence.
 > Packaged inside `@ido-bata/ae-devtools-cli` (Issue #113) and consumed by
 > `ae-devtools diagnose` / failure-evidence diagnostics blocks.
-> Design note: `../../../specs/ae-capability-coverage/design/diagnostics.md`.
+> Design note: `../../../specs/design/diagnostics.md`.
 
 ## What this is
 

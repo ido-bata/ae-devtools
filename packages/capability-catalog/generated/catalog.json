@@ -27,23 +27,23 @@
     },
     {
       "path": "inventories/tools/generated/operations.json",
-      "sha256": "db11828ad37cf23f5898d5a8723c34c3df8a529520af3d85e2b25e2a1bcecb03"
+      "sha256": "70602b18dbd53a3c53c1bfee334639c84f8d29ff9f7da4e8e3add274996072d9"
     },
     {
       "path": "inventories/tools/generated/semantics.json",
       "sha256": "2e4ca09eda6aa66098cc1726b8a24f7b7844dffd898d788f5a809fbadfc2075a"
     },
     {
-      "path": "inventories/tools/snapshot/tools.json",
+      "path": "inventories/tools/snapshot.json",
       "sha256": "68a34ea225f5b3c9ad80e2eb2346bf562af49e93c5042ecbf650e97bac0dc45e"
     },
     {
-      "path": "packages/ae-devtools-cli/scripting-adapters/generated/coverage-claims.json",
+      "path": "packages/ae-devtools-cli/scripting-adapters/coverage-claims.json",
       "sha256": "c0cb307cf3a4ceeb0898539a7b16fc38e347abb8a04e2e4ba105b2306080c83b"
     },
     {
-      "path": "packages/capability-catalog/real-host-claims.json",
-      "sha256": "15f2fdb4a61f068d3e8b53afeb05123626e857e2551dd6d64dc512e8a0e7c014"
+      "path": "packages/capability-catalog/real-claims.json",
+      "sha256": "e8636d05939d6cc6d0916a3344c0594530fac39ce789b2e5a24f8223e0102561"
     }
   ],
   "records": [
@@ -22466,7 +22466,7 @@
           },
           {
             "kind": "real-host",
-            "ref": "packages/capability-catalog/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
+            "ref": "docs/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
             "platform": "darwin"
           }
         ]
@@ -22563,7 +22563,7 @@
           },
           {
             "kind": "real-host",
-            "ref": "packages/capability-catalog/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
+            "ref": "docs/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
             "platform": "darwin"
           }
         ]
@@ -22660,7 +22660,7 @@
           },
           {
             "kind": "real-host",
-            "ref": "packages/capability-catalog/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
+            "ref": "docs/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
             "platform": "darwin"
           }
         ]
@@ -22837,7 +22837,7 @@
           },
           {
             "kind": "real-host",
-            "ref": "packages/capability-catalog/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
+            "ref": "docs/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
             "platform": "darwin"
           }
         ]
@@ -22890,7 +22890,7 @@
           },
           {
             "kind": "real-host",
-            "ref": "packages/capability-catalog/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
+            "ref": "docs/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
             "platform": "darwin"
           }
         ]
@@ -27351,7 +27351,7 @@
           },
           {
             "kind": "real-host",
-            "ref": "packages/capability-catalog/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
+            "ref": "docs/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
             "platform": "darwin"
           }
         ]
@@ -29216,7 +29216,7 @@
           },
           {
             "kind": "real-host",
-            "ref": "packages/capability-catalog/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
+            "ref": "docs/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
             "platform": "darwin"
           }
         ]
@@ -40545,7 +40545,7 @@
           },
           {
             "kind": "real-host",
-            "ref": "packages/capability-catalog/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
+            "ref": "docs/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
             "platform": "darwin"
           }
         ]
@@ -40638,7 +40638,7 @@
           },
           {
             "kind": "real-host",
-            "ref": "packages/capability-catalog/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
+            "ref": "docs/evidence/conformance/run-2026-11-18-ae2026-a8n-021",
             "platform": "darwin"
           }
         ]
@@ -54435,7 +54435,7 @@
         "evidenceRefs": [
           {
             "kind": "source-impl",
-            "ref": "ido-bata/ae-devtools@103012be99562c98b9e9cbc9a276219d159c227a#experiments/runtime-bridge/node-server/server.js:113"
+            "ref": "ido-bata/ae-devtools@103012be99562c98b9e9cbc9a276219d159c227a#experiments/runtime-bridge/node-server/main.js:113"
           }
         ]
       },
@@ -54482,7 +54482,7 @@
         "evidenceRefs": [
           {
             "kind": "source-impl",
-            "ref": "ido-bata/ae-devtools@103012be99562c98b9e9cbc9a276219d159c227a#experiments/runtime-bridge/node-server/server.js:113"
+            "ref": "ido-bata/ae-devtools@103012be99562c98b9e9cbc9a276219d159c227a#experiments/runtime-bridge/node-server/main.js:113"
           }
         ]
       },

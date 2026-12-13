@@ -40,7 +40,7 @@ cannot run here; this stub does.
 cd node-server
 # Generate a 256-bit token, export it, start the server.
 AE_BRIDGE_TOKEN=$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))') \
-  PORT=7000 node server.js
+  PORT=7000 node main.js
 ```
 
 In another shell:
@@ -77,7 +77,7 @@ separate channel to the CEP panel and forward the request's
 ## Syntax check (no run)
 
 ```
-node --check server.js
+node --check main.js
 ```
 
 Should exit 0 with no output.

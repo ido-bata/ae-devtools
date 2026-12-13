@@ -1,0 +1,38 @@
+{
+  "overrides": [
+    {
+      "files": [
+        "experiments/runtime-bridge/extendscript/**",
+        "experiments/runtime-bridge/cep-panel/extendscript/**",
+        "experiments/read-only-probe/host/**",
+        "packages/ae-devtools-cli/agent-loop/fixtures/**",
+        "packages/ae-devtools-cli/trusted-execution/codec.js",
+        "packages/ae-devtools-cli/diagnostics/tests/fixtures/**",
+        "packages/ae-devtools-cli/eval/s2-broken.jsx",
+        "packages/ae-devtools-cli/cep-extension/templates/host.jsx"
+      ],
+      "rules": {
+        "no-var": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/ae-devtools-cli/jsx-toolchain/fixtures/**"
+      ],
+      "rules": {
+        "no-var": "off",
+        "no-unused-vars": "off"
+      }
+    },
+    {
+      "files": [
+        "**/CSInterface.js"
+      ],
+      "rules": {
+        "no-unused-vars": "off",
+        "eqeqeq": "off",
+        "prefer-const": "off"
+      }
+    }
+  ]
+}

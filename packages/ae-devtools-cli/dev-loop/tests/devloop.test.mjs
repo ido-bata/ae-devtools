@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTrustedCodec, createJsxRunner } from "../../trusted-execution/runner.mjs";
-import { discover, inspect, execute, verify, sessionStatus } from "../devloop.mjs";
+import { discover, inspect, execute, verify, sessionStatus } from "../devcycle.mjs";
 import { createAdapterFakeApp } from "../../scripting-adapters/fake-app.mjs";
 import { createFakeHostTransport } from "../../scripting-adapters/fake-host.mjs";
 

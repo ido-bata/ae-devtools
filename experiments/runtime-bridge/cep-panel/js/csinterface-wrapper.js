@@ -98,7 +98,7 @@
    * "EvalScript error." sentinel string, not a separate error arg.
    */
   CsWrap.prototype.evalScriptJson = function (source, callback) {
-    var self = this;
+    const self = this;
     self.evalScript(source, function (raw) {
       // ExtendScript failure arrives as the EvalScript_ErrMessage
       // string, not as a separate error argument (single-result
@@ -111,7 +111,7 @@
         try {
           callback(null, JSON.parse(raw));
           return;
-        } catch (parseErr) {
+        } catch {
           // Non-JSON string result: forward raw as the value.
           callback(null, raw);
           return;
@@ -129,8 +129,8 @@
    * research/02 documents for "<ScriptPath> in manifest" + evalScript.
    */
   CsWrap.prototype.evalScriptFile = function (jsxPath, callback) {
-    var self = this;
-    var xhr = new XMLHttpRequest();
+    const self = this;
+    const xhr = new XMLHttpRequest();
     xhr.open("GET", jsxPath, true);
     xhr.onreadystatechange = function () {
       if (xhr.readyState !== 4) return;
@@ -173,7 +173,7 @@
           "< 4.2.0). See research/corrections-02."
       };
     }
-    var v = this.cs.getCurrentApiVersion();
+    const v = this.cs.getCurrentApiVersion();
     // Sanity-check the shape; per research/corrections-02, it must
     // be {major, minor, micro} with numeric fields.
     if (

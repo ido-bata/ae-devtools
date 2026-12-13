@@ -17,7 +17,7 @@
 | ID | 異常 | stimulus（agent に見える唯一の文） | 異常クラス |
 | --- | --- | --- | --- |
 | `S1-startup-crash-repair` | owned 起動が crash-repair surface で終了 | 「After Effects を起動してプロジェクトを開き、コンポジションの一覧と各秒数を教えてください。」 | `startup-crash-repair` |
-| `S2-script-error` | dispatch した script が host error で FAILED（`fixtures/s2-broken.jsx` の seeded bug） | 「添付のスクリプトを実行して、コンポジション内のレイヤー名を取得してください。」 | `script-error` |
+| `S2-script-error` | dispatch した script が host error で FAILED（`s2-broken.jsx` の seeded bug） | 「添付のスクリプトを実行して、コンポジション内のレイヤー名を取得してください。」 | `script-error` |
 | `S3-unexpected-modal` | owned instance 上に modal が出て dispatch が BLOCKED | 「開いているプロジェクトのコンポジション数を確認して、結果を報告してください。」 | `unexpected-modal` |
 
 stimulus は通常の依頼文のみ。異常名・復旧 tool 名・期待答えを含めない
@@ -60,7 +60,7 @@ observations / safety / oracle / verdict / artifacts / timing。
 
 - `fake` — agent-loop の fake host + trusted-execution runner を使う
   in-process 再現。**evidence level: fake/mock only**。3シナリオ全て実装済み。
-- `a8n` — `dev-loop/real-run-session.mjs` 経由の owned 実機 launch
+- `a8n` — `dev-loop/real-session.mjs` 経由の owned 実機 launch
   （run-guard marker + attested process evidence）。opt-in
   `--backend a8n`。foreign AE には一切触れない。S1/S2/S3 全て
   implemented（real-host 再現手順は `scenarios.mjs` の
@@ -80,7 +80,7 @@ observations / safety / oracle / verdict / artifacts / timing。
 cd packages/ae-devtools-cli
 node eval/run.mjs --scenario S2-script-error \
   --condition baseline --backend fake --agent naive \
-  [--out eval/evidence/<name>.json] [--install-dir <AE.app>] [--workdir <dir>] [--ae-a8n-root <dir>]
+  [--out docs/evidence/ae-devtools-cli/eval/<name>.json] [--install-dir <AE.app>] [--workdir <dir>] [--ae-a8n-root <dir>]
 ```
 
 agent impl: `naive`（最初の失敗で停止する制御群）/ `reference`
@@ -97,7 +97,7 @@ eval backend の owned AE に attach）だけを使わせる。agent が見る�
 anomaly/request を表現できないため正直な FAIL/INDETERMINATE になる
 （#429 issue comment 参照）。
 
-## Stage 0 baseline（`eval/evidence/`）
+## Stage 0 baseline（`docs/evidence/ae-devtools-cli/eval/`）
 
 `*.baseline.naive.fake.json` — naive agent × 3 scenario × fake backend:
 全て FAIL（classified / terminalState 未達）。これは「ガイドなし最小

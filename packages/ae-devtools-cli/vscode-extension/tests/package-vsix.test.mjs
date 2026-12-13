@@ -47,7 +47,7 @@ function collectRelativeSpecifiers(file, stageRoot, seen = new Set()) {
 
 test("staged tree resolves every relative import reachable from extension entry", (t) => {
   const extRoot = makeStage(t);
-  const entry = join(extRoot, "vscode-extension", "extension.mjs");
+  const entry = join(extRoot, "vscode-extension", "activate.mjs");
   assert.ok(existsSync(entry), "extension entry must exist in stage");
   const seen = collectRelativeSpecifiers(entry, extRoot);
   const missing = [...seen].filter((s) => s.startsWith("MISSING:"));
@@ -81,7 +81,7 @@ test("staged manifest points main at the packaged extension entry", (t) => {
   const extRoot = makeStage(t);
   const manifest = JSON.parse(readFileSync(join(extRoot, "package.json"), "utf8"));
   assert.equal(manifest.name, "ae-devtools-vscode-extension");
-  assert.equal(manifest.main, "./vscode-extension/extension.mjs");
+  assert.equal(manifest.main, "./vscode-extension/activate.mjs");
   assert.ok(existsSync(join(extRoot, manifest.main)), "manifest.main must resolve");
   assert.equal(manifest.type, "module");
 });

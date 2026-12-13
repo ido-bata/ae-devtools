@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   install, uninstall, status, cleanup, collectLogs,
-  cepExtensionsDir, cepLogDir, OWNED_MARKER, MANIFEST_PATH,
+  cepExtensionsDir, cepLogDir, MANIFEST_PATH,
 } from "../lifecycle.mjs";
 
 const EXT_ID = "com.example.test-panel";
@@ -149,7 +149,7 @@ test("playerDebugModeStatus is honest off-darwin", async () => {
 });
 
 test("extension id path traversal is refused on every entry point (Issue #227)", async () => {
-  const src = await makeExt();
+  await makeExt();
   const target = await makeTarget();
   // Hostile manifest Id escapes the extensions dir.
   const evil = await makeExt("../../escape");

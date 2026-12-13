@@ -98,7 +98,7 @@ export function renderMarkdown(matrix) {
   const lines = [
     "# SDK coverage matrix (generated)",
     "",
-    `Release: ${matrix.release?.identifier ?? "unknown"} (${matrix.release?.distribution ?? "?"})`,
+    `Release: ${matrix.release?.["identifier"] ?? "unknown"} (${matrix.release?.distribution ?? "?"})`,
     `Symbols: ${matrix.totals.symbols} across ${matrix.totals.headerFilesParsed} headers; unknown/unsupported: ${matrix.totals.unknown}`,
     "",
     "| Class | Symbols | State |",

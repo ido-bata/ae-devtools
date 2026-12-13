@@ -1,0 +1,45 @@
+{
+  "guiSession": {
+    "uid": 501,
+    "asid": 42,
+    "username": "fakeuser",
+    "kind": "Aqua"
+  },
+  "instances": [],
+  "windows": [
+    {
+      "title": "Fake After Effects",
+      "role": "AXWindow",
+      "subrole": "AXDialog",
+      "buttons": [
+        {
+          "title": "OK"
+        }
+      ],
+      "texts": [
+        "a measured fake dialog"
+      ]
+    }
+  ],
+  "frontmost": false,
+  "windowServer": {
+    "available": true,
+    "reason": null,
+    "windowCount": 0,
+    "onScreenCount": 0
+  },
+  "axSuspect": false,
+  "guiError": null,
+  "census": {
+    "available": true,
+    "windows": []
+  },
+  "lease": null,
+  "recoveryOutcome": {
+    "recovered": true,
+    "outcome": "dismissed",
+    "evidence": "fake-a8n: pressed OK on the measured dialog",
+    "window": "Fake After Effects"
+  },
+  "attemptLog": null
+}
