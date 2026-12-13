@@ -145,7 +145,7 @@ ae-devtools は vision.md で「現時点で未確定な事項」を多数記録
 
 同一 level で矛盾する場合は、**より specific かつ新しい canonical source** を優先する。old implementation や migration 途中の多数派が新しい canonical design / policy を上書きしてはいけない。
 
-本節の順序が project canonical であり、`engineering-decisions` Skill が示す一般的な precedence はこれを refine する handbook として扱う（Skill 側の level 配列をそのまま project の順位として適用しない）。Skill file 内の bare `ADR-NNNN` 参照は配布元 project-init の番号であり、本リポジトリの ADR とは別体系（`skills/dispatch-index.md` §Upstream reference の読み方）。
+本節の順序が project canonical であり、`engineering-decisions` Skill が示す一般的な precedence はこれを refine する handbook として扱う（Skill 側の level 配列をそのまま project の順位として適用しない）。Skill file 内の bare `ADR-NNNN` 参照は配布元 aude-skills の番号であり、本リポジトリの ADR とは別体系（`skills/dispatch-index.md` §Upstream reference の読み方）。
 
 ### 自明な判断を user に返さない
 
@@ -395,7 +395,7 @@ branch 名は Issue 番号または release version だけを表し、説明責�
 
 ### Architecture & governance ADRs
 
-- [`ADR-0001-runtime-bridge.md`](docs/architecture/ADR-0001-runtime-bridge.md) — Runtime Bridge Architecture（status: Proposed）
+- [`ADR-0001-runtime-bridge.md`](docs/adr/ADR-0001-runtime-bridge.md) — Runtime Bridge Architecture（status: Proposed）
 - [`ADR-0002-governance-reconciliation.md`](docs/adr/ADR-0002-governance-reconciliation.md) — 2026-09-18 init policy の適用記録
 - [`ADR-0003-weekly-release-sprint.md`](docs/adr/ADR-0003-weekly-release-sprint.md) — weekly release sprint / branch naming / Draft PR / stack / release PR
 - [`ADR-0004-recovery-checkpoint-model.md`](docs/adr/ADR-0004-recovery-checkpoint-model.md) — durable checkpoint / soft-hard / recovery algorithm
@@ -420,7 +420,7 @@ branch 名は Issue 番号または release version だけを表し、説明責�
 
 ### Skills（progressive disclosure）
 
-- [`skills/`](skills/) — `rebuildup/project-init` から vendor した Skill 群。`skills-lock.json` が source / content hash を記録し、各 Skill は本文を読み直さず必要時のみ activate する。sync 手順は `skills/dispatch-index.md` を参照
+- [`skills/`](skills/) — `rebuildup/aude-skills` から vendor した Skill 群。`skills-lock.json` が source / content hash を記録し、各 Skill は本文を読み直さず必要時のみ activate する。sync 手順は `skills/dispatch-index.md` を参照
 - [`skills/dispatch-index.md`](skills/dispatch-index.md) — entrypoint / taxonomy / upstream reference の読み方
 
 ### 標準 Skill（標準的な役割分担。`skills/` 配下の SKILL 名称の mapping。詳細は `skills/dispatch-index.md`）

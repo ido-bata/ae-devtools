@@ -110,4 +110,4 @@ non-constitutional ruleは、能力向上・代替mechanism・eval evidenceに�
 
 ## Upstream source
 
-`rebuildup/project-init@release-0-3-0` (`57fb4a2e5abe6f52e4fd9cb2cb88234496e47d4b`) から reconcile した。
+`rebuildup/aude-skills`（旧称 project-init）`release-0-3-0` reconcile commit `57fb4a2e5abe6f52e4fd9cb2cb88234496e47d4b` を基準にした。
