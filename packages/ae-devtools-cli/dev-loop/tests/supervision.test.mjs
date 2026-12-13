@@ -16,7 +16,7 @@ import {
   attachedTargetGuardVerdict,
   guardedSupervisionSnapshot,
 } from "../supervision.mjs";
-import { supervisionStatePath } from "../../a8n-transport/supervision.mjs";
+import { supervisionStatePath } from "../../a8n-transport/lifecycle/supervision.mjs";
 import { supervisionReport as upstreamSupervisionReport } from "@ido-bata/ae-a8n";
 
 // Sessions under test resolve the real pinned ae-a8n module — the same
@@ -230,7 +230,7 @@ test("guardedSupervisionSnapshot delegates the read to the session's resolved ae
   writeDoc(dir);
   const seen = [];
   const mod = {
-    supervisionReport: (sessionDir, options) => {
+    supervisionReport: (sessionDir, _options) => {
       seen.push(sessionDir);
       return {
         status: "observed", source: "state", stateFile: "/x", nextActions: [],

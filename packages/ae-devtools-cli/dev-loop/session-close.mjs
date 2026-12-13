@@ -3,7 +3,7 @@
  * surface (Issue #196).
  *
  * Before this module the close-timeout contract existed only inside
- * devtools-cli/cli.mjs (makeCleanup, --close-timeout-ms); the MCP
+ * core/cli.mjs (makeCleanup, --close-timeout-ms); the MCP
  * server and the VSCode controller awaited `session.close()` with no
  * bound, so a hung transport close could pin the surface forever.
  * There is now exactly one implementation:

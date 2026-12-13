@@ -1,5 +1,5 @@
 /**
- * evidence.test.mjs — schema drift guard for a8n-transport/evidence/*.json.
+ * evidence.test.mjs — schema drift guard for docs/evidence/ae-devtools-cli/a8n-transport/*.json.
  *
  * The committed evidence artifacts are the real-host record cited by
  * EVIDENCE.md. They are immutable run records, but their SHAPE must not
@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const EVIDENCE_DIR = join(HERE, "..", "evidence");
+const EVIDENCE_DIR = join(HERE, "..", "..", "..", "..", "docs", "evidence", "ae-devtools-cli", "a8n-transport");
 
 // Keys real-run.mjs always emits on the success path (v1). Failure-path
 // artifacts legitimately differ (launchError/close shape, no pin/hostInfo

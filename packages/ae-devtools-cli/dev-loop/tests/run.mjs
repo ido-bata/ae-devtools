@@ -3,8 +3,10 @@
  *
  *   node tests/run.mjs            # runs every *.test.mjs in this directory
  */
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runTestDir } from "../../scripts/test-harness.mjs";
 
-runTestDir(dirname(fileURLToPath(import.meta.url)));
+const HERE = dirname(fileURLToPath(import.meta.url));
+runTestDir(HERE);
+runTestDir(join(HERE, "gui"));

@@ -50,7 +50,7 @@ async function scaffoldTo(dir) {
   return dir;
 }
 
-test("devkit scaffold produces the full tree incl. jsx/host.jsx and validate passes", async () => {
+test("devkit scaffold produces the full tree incl. host.jsx and validate passes", async () => {
   const dir = await tmp();
   try {
     const out = join(dir, "panel");
@@ -191,7 +191,7 @@ test("validate fails on ES5+ constructs in host JSX (ES3 subset lint)", async ()
     await scaffoldTo(out);
     // One trigger per ES3_SUBSET_RULES entry — deleting any rule from
     // validate.mjs must fail this test.
-    await writeFile(join(out, "jsx", "bad.jsx"),
+    await writeFile(join(out, "bad.jsx"),
       "var items = [1,2,3];\n" +                                   // line 1
       "items.forEach(function (x) { $.writeln(x); });\n" +        // es3-es5-method
       "var s = JSON.stringify({ a: 1 });\n" +                     // es3-json
@@ -281,7 +281,7 @@ test("host.jsx escapes Windows paths and quotes into parseable JSON", async () =
   try {
     const out = join(dir, "panel");
     await scaffoldTo(out);
-    const src = await readFile(join(out, "jsx", "host.jsx"), "utf8");
+    const src = await readFile(join(out, "host.jsx"), "utf8");
     const winPath = "C:\\Users\\me\\proj\\a \"quoted\" dir\\file.aep";
     const app = {
       version: "25.0",

@@ -5,7 +5,7 @@
 関連 canonical:
 
 - [AGENTS.md §12](../AGENTS.md#12-quality--verification--security-profile)
-- [`docs/architecture/decisions/ADR-0012-release-merge-authorization.md`](./architecture/decisions/ADR-0012-release-merge-authorization.md)
+- [`docs/adr/ADR-0012-release-merge-authorization.md`](./adr/ADR-0012-release-merge-authorization.md)
 - [`docs/release.md`](./release.md) §Release PR merge authorization
 - [`docs/architecture/research/05-security.md`](./architecture/research/05-security.md)（ADR-0001 の threat model と mitigations の研究）
 
@@ -20,7 +20,7 @@
 - secret は snapshot / checkpoint / commit / log / agent result / ADR へ含めない
 - actual dotenv（`.env`, `.env.development`, `.env.production`）は Git ignore
 - committed examples（`.env.example`, `.env.development.example`, `.env.production.example`）のみ許容
-- `experiments/runtime-bridge/node-server/server.js` のように per-launch shared-secret を必要とする daemon は、`.ae-bridge-token` のようなローカル artifact のみに保存し、`.gitignore` で除外する。コミットしない
+- `experiments/runtime-bridge/node-server/main.js` のように per-launch shared-secret を必要とする daemon は、`.ae-bridge-token` のようなローカル artifact のみに保存し、`.gitignore` で除外する。コミットしない
 - daemon 側で token を保存する場合は 256-bit 共有 secret を OS 環境変数経由で受け取り、起動時に missing で `exit 2` する形（research 05 §Mitigations required #1）を遵守する
 
 ## Security advisory intake

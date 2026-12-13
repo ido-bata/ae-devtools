@@ -15,7 +15,7 @@
 import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { isMainEntry } from "../devtools-cli/is-main-entry.mjs";
+import { isMainEntry } from "../core/main-entry.mjs";
 
 /**
  * Run every `*.test.mjs` in `dir` under `node --test`.

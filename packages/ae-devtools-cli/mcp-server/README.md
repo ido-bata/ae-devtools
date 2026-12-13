@@ -20,7 +20,7 @@ never presented as real-host verification.**
 ## Sessions
 
 - `--session fake` (default): codec-faithful vm host via
-  `../devtools-cli/fake-session.mjs` — **fake/mock evidence
+  `../core/fake-session.mjs` — **fake/mock evidence
   only**.
 - `--session a8n`: owned AE session via `../a8n-transport/
   session.mjs` `openSliceSession` — the only path that can produce
@@ -115,13 +115,13 @@ stderr.
 ae-devtools-mcp                          # fake session (default)
 ae-devtools-mcp --session a8n --ae-a8n-root /path/to/ae-a8n
 # from this repo checkout:
-node server.mjs
+node stdio.mjs
 ```
 
 Point any MCP client at this via stdio, e.g.
 `{"command": "ae-devtools-mcp", "args": []}` (after
 `npm install @ido-bata/ae-devtools-cli`) or
-`{"command": "node", "args": ["/abs/path/packages/ae-devtools-cli/mcp-server/server.mjs"]}`.
+`{"command": "node", "args": ["/abs/path/packages/ae-devtools-cli/mcp-server/stdio.mjs"]}`.
 
 ## Tests
 
@@ -138,7 +138,7 @@ refusals, and no-retry-on-UNKNOWN.
 
 | Level | Status |
 | --- | --- |
-| implemented | yes — `server.mjs`, `tools.mjs`, `session.mjs` |
+| implemented | yes — `stdio.mjs`, `tools.mjs`, `session.mjs` |
 | automated test | yes — `node tests/run.mjs` (node:test, in-process + spawned stdio) |
 | fake/mock only | yes — all current coverage runs against the codec-faithful fake host |
 | verified on real host | yes (candidate bytes) — `real-run.mjs` drove initialize → `ae_discover` → `ae_execute`(`item.addComp`) → `ae_verify`(`read.projectSummary`) against an **owned** AE 2026 (26.5.3x9) session on macOS arm64, twice: `evidence/mcp-real-4a06639-ae2026.json` (pre-RC local build `1dbd4de`) and `evidence/mcp-real-beta1-2026.json` (**publish-candidate tarball** `0.2.0-beta.1`, freeze `d895179`, sha1 `9ada37bc…`, consumer-installed — not yet registry bytes). AE 2027 fail-closed run: `evidence/mcp-real-4a06639-ae2027-blocked.json`. Not exercised in CI |
@@ -167,7 +167,7 @@ Known limitations: single shared session per server process; no
 
 Run-guard residue markers (Issue #198): `--session a8n` servers write
 `ae-devtools.cli.run-guard/v1` markers (`surface: "mcp"`) into the
-shared runs dir (`devtools-cli/session-guard.mjs`, via
+shared runs dir (`core/session-guard.mjs`, via
 `dev-loop/surface-guard.mjs`) — before session open, on open, per
 request lifecycle event, and on close — so a killed/crashed server
 leaves attributable residue visible to `ae-devtools runs`/`doctor`.

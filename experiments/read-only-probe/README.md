@@ -35,7 +35,7 @@ Windows. This probe therefore separates two things very deliberately:
    [`snapshot-schema.md`](snapshot-schema.md) without assuming CEP,
    in-AE dispatcher, Apple Event, or file envelopes.
 2. **One measurement harness** (a candidate instantiation): the file-based
-   channel in [`probe.mjs`](probe.mjs) / [`host/probe-dispatcher.jsx`](host/probe-dispatcher.jsx)
+   channel in [`client.mjs`](client.mjs) / [`host/probe-dispatcher.jsx`](host/probe-dispatcher.jsx)
    is *how this experiment reaches a real AE today*. It is recorded as an
    instantiation of the contract, comparable with ae-a8n #98's harness
    (re-bound to its SHA, not counted as real-host evidence of its own).
@@ -82,7 +82,7 @@ experiments/read-only-probe/
 ├── README.md                  # this file
 ├── outcome-model.md           # CAP023: UNKNOWN/REFUSED/BLOCKED + wrong-target + no-resend
 ├── snapshot-schema.md         # CAP022: runtime snapshot schema, invalidation, invariants
-├── probe.mjs                  # Node client: prepare/identify/ping/snapshot/sysinfo/diagnose
+├── client.mjs                  # Node client: prepare/identify/ping/snapshot/sysinfo/diagnose
 ├── host/
 │   ├── probe-dispatcher.jsx   # ES3 dispatcher template (read-only, activated by a human)
 │   └── probe-json.js          # minimal ES3 JSON codec for the host side (no JSON in ExtendScript)
@@ -98,7 +98,7 @@ experiments/read-only-probe/
 ```sh
 # 0. AE must NOT be the user's running instance. Launch your own AE, or skip.
 # 1. Prepare a private channel (inbox/outbox/probe.json, 0700/0600)
-node probe.mjs prepare /absolute/path/to/channel
+node client.mjs prepare /absolute/path/to/channel
 # 2. In the OWNED AE, with explicit owner consent: File → Scripts → Run
 #    Script File → <channel>/probe-start.jsx, or an owner-authorized
 #    `osascript -e 'tell application "Adobe After Effects <ver>" to
@@ -107,12 +107,12 @@ node probe.mjs prepare /absolute/path/to/channel
 #    if AE shows its scripting-permission prompt, the owner decides;
 #    never automate consent.)
 # 3. From the same OS user:
-node probe.mjs identify /absolute/path/to/channel 10000
-node probe.mjs ping       /absolute/path/to/channel 10000
-node probe.mjs snapshot   /absolute/path/to/channel 10000
-node probe.mjs sysinfo    /absolute/path/to/channel 10000
+node client.mjs identify /absolute/path/to/channel 10000
+node client.mjs ping       /absolute/path/to/channel 10000
+node client.mjs snapshot   /absolute/path/to/channel 10000
+node client.mjs sysinfo    /absolute/path/to/channel 10000
 # 4. Diagnostics (never auto-retry):
-node probe.mjs diagnose   /absolute/path/to/channel 3000
+node client.mjs diagnose   /absolute/path/to/channel 3000
 # 5. When done: quit the OWNED AE normally. Delete the channel after AE is gone.
 ```
 

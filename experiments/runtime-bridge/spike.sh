@@ -51,7 +51,7 @@ if [[ "${OS:-}" != "Windows_NT" ]] && ! command -v cmd >/dev/null 2>&1; then
   echo "What you can do here instead:"
   echo "  cd node-server"
   echo "  AE_BRIDGE_TOKEN=\$(node -e 'console.log(require(\"crypto\").randomBytes(32).toString(\"hex\"))') \\"
-  echo "    PORT=7000 node server.js"
+  echo "    PORT=7000 node main.js"
   echo "  # In another shell:"
   echo "  curl -sS -i http://127.0.0.1:7000/healthz"
   exit 2
@@ -65,7 +65,7 @@ echo "Step 2: generate AE_BRIDGE_TOKEN and start the daemon in the background"
 TOKEN="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
 echo "${TOKEN}" > "${REPO_ROOT}/.ae-bridge-token"
 export AE_BRIDGE_TOKEN="${TOKEN}"
-( cd "${REPO_ROOT}/node-server" && PORT=7000 node server.js & ) >/dev/null 2>&1
+( cd "${REPO_ROOT}/node-server" && PORT=7000 node main.js & ) >/dev/null 2>&1
 
 echo ""
 echo "Step 3: print the curl invocations (run from another shell)"

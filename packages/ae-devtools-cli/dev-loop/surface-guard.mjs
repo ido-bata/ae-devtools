@@ -6,7 +6,7 @@
  * run-guard residue: a SIGKILLed or crashed server could orphan an
  * owned After Effects with nothing attributable in the runs dir.
  * This module gives those surfaces the SAME marker lifecycle the CLI
- * uses (devtools-cli/session-guard.mjs) — beginRun before session
+ * uses (core/session-guard.mjs) — beginRun before session
  * open, markSession after, recordRequestEvent per dispatch,
  * endRun on close — with an honest `surface` label ("mcp" / "vscode").
  *
@@ -14,7 +14,7 @@
  *
  *   - `noteSessionProcess` is only reachable through `guard.process()`
  *     (Issue #252): surfaces holding the raw slice session — the
- *     opt-in real-run drivers via dev-loop/real-run-session.mjs — can
+ *     opt-in real-run drivers via dev-loop/real-session.mjs — can
  *     attest the owned target through ae-a8n's recoveryTarget().
  *     MCP/VSCode never call it (the slice handle is stripped in
  *     mcp-server/session.mjs), so their markers stay unattested and
@@ -31,7 +31,7 @@
  */
 import {
   beginRun, markSession, recordRequestEvent, endRun, noteSessionProcess, RUNS_DIR,
-} from "../devtools-cli/session-guard.mjs";
+} from "../core/session-guard.mjs";
 
 /**
  * Per-surface guard state for one lazily opened session. `begin()` is

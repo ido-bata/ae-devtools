@@ -26,7 +26,7 @@ export function buildRunEvidence({
   conditionId,
   backend,
   agentImpl,
-  environment,
+  "environment": env,
   stimulus,
   anomaly,
   trace,
@@ -46,7 +46,7 @@ export function buildRunEvidence({
     conditionId,
     backend,
     agentImpl,
-    environment: environment ?? null,
+    "environment": env ?? null,
     stimulus: {
       request: stimulus.request,
       requestSha256: sha256Text(stimulus.request),
@@ -79,7 +79,7 @@ export function writeRunEvidence(doc, outPath) {
 }
 
 /**
- * Default evidence FILENAME inside eval/evidence/. Callers resolve it
+ * Default evidence FILENAME inside docs/evidence/ae-devtools-cli/eval/. Callers resolve it
  * against the eval module dir — never against the process cwd, so runs
  * are reproducible from any working directory.
  */

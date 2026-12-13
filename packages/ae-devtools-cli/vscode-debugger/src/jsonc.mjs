@@ -62,7 +62,7 @@ export function upsertLaunchConfig(text, config) {
   }
 
   const formatting = { formattingOptions: { insertSpaces: true, tabSize: 2 } };
-  let edits = [];
+  const edits = [];
 
   // Ensure top-level version is "0.2.0" when absent; a *different*
   // existing value is left alone and reported by validation instead.

@@ -38,8 +38,7 @@ import {
   supervisionSnapshotForDir,
   awaitSupervisionPhaseForDir,
   guardedSupervisionSnapshot,
-  supervisionSnapshotForSession,
-} from "../supervision.mjs";
+  } from "../supervision.mjs";
 import {
   supervisionEscalation,
   supervisionBlocksClean,
@@ -47,9 +46,9 @@ import {
   supervisionStatePath,
   supervisionReportFor,
   supportsSupervisionApi,
-} from "../../a8n-transport/supervision.mjs";
+} from "../../a8n-transport/lifecycle/supervision.mjs";
 import { supervisionReport as upstreamSupervisionReport } from "@ido-bata/ae-a8n";
-import { reapRun, GUARD_SCHEMA } from "../../devtools-cli/session-guard.mjs";
+import { reapRun, GUARD_SCHEMA } from "../../core/session-guard.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PKG = join(HERE, "..", "..");
@@ -88,13 +87,6 @@ function writeDoc(dir, overrides = {}, monitorOverrides = {}) {
   };
   writeFileSync(supervisionStatePath(dir), `${JSON.stringify(doc, null, 2)}\n`);
   return doc;
-}
-
-function stripVolatile(snapshot) {
-  // readAt/readAt-derived fields differ between surfaces by wall clock;
-  // parity is asserted on everything else.
-  const { readAt: _r, ...rest } = snapshot ?? {};
-  return JSON.parse(JSON.stringify(rest));
 }
 
 // ------------------------------------------------------------ build matrix
@@ -306,7 +298,7 @@ const RETIRED_SYMBOLS = [
 
 test("absence: retired decoder/health/lease symbols exist nowhere in supervision sources", () => {
   const sources = [
-    join(PKG, "a8n-transport", "supervision.mjs"),
+    join(PKG, "a8n-transport", "lifecycle", "supervision.mjs"),
     join(PKG, "dev-loop", "supervision.mjs"),
   ];
   for (const file of sources) {
@@ -328,7 +320,7 @@ test("absence: retired decoder/health/lease symbols exist nowhere in supervision
 });
 
 test("absence: the sanctioned adapter still delegates every poll read", () => {
-  const text = readFileSync(join(PKG, "a8n-transport", "supervision.mjs"), "utf8");
+  const text = readFileSync(join(PKG, "a8n-transport", "lifecycle", "supervision.mjs"), "utf8");
   // waitForSupervisionPhase is the ONE permitted local primitive; it must
   // remain and must delegate through supervisionReportFor, not decode.
   assert.match(text, /export\s+async\s+function\s+waitForSupervisionPhase/);

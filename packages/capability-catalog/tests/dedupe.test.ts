@@ -9,13 +9,13 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { importScripting } from "../src/import-scripting.ts";
+import { importScripting } from "../src/ingest/import-scripting.ts";
 import {
   buildScriptingIndex,
   importSemanticOperations,
   importToolOperations,
-} from "../src/import-tools.ts";
-import { importSdkRows } from "../src/import-sdk.ts";
+} from "../src/ingest/import-tools.ts";
+import { importSdkRows } from "../src/ingest/import-sdk.ts";
 import { buildCapabilityUniverse } from "../src/dedupe.ts";
 import { makeRecord } from "./fixture.ts";
 
@@ -40,7 +40,7 @@ const semantics = load<SemanticInput["semantics"]>(
   "inventories/tools/generated/semantics.json",
 );
 const snapshot = load<ToolsInput["snapshot"]>(
-  "inventories/tools/snapshot/tools.json",
+  "inventories/tools/snapshot.json",
 );
 const tools = importToolOperations({
   operations,

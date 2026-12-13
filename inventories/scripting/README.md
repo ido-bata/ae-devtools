@@ -470,8 +470,7 @@ inventories/scripting/
 │   ├── drift.ts                 # upstream drift の分類（非破壊）
 │   ├── build.ts                 # 生成
 │   └── verify.ts                # 決定性 + commit 一致の検査
-├── tests/
-│   └── extract.test.ts          # 24 tests
+├── extract.test.ts             # 24 tests
 └── generated/                   # commit 対象。手編集禁止
     ├── symbols.json
     ├── official-claims.json

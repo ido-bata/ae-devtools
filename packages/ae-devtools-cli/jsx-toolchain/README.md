@@ -1,7 +1,7 @@
 # jsx-toolchain — TypeScript/modern JS → ExtendScript ES3 JSX (Issue #52)
 
 Experiment-grade vertical slice of the P1 build lane
-(`specs/ae-capability-coverage/design/dev-loop-lanes.md` §2.2).
+(`specs/design/dev-loop-lanes.md` §2.2).
 
 ## What it does
 
@@ -14,14 +14,14 @@ Experiment-grade vertical slice of the P1 build lane
 | `check <file\|dir>` | `tsc --noEmit` against generated `src/ae-api.d.ts` (656 inventory symbols) + `src/ae-globals.d.ts` (ExtendScript host objects) + `src/scriptui.d.ts` (ScriptUI); directory mode typechecks the whole project including cross-file imports. `lib` is pinned to ES5 — ExtendScript has no DOM, and the default DOM lib's `File`/`Window`/`Event` collide with the real host globals (Issue #97) |
 | `map <file.jsx.map> <line> [col]` | generated position → bundle position (single-file mode) |
 | `resolve <outdir\|prefix> <line> [col]` | JSX position → original TS position via the two-hop map chain |
-| `gen-ae-types` (`src/gen-ae-types.mjs`) | regenerate `src/ae-api.d.ts` from `inventories/scripting/generated/symbols.json` |
+| `gen-types` (`src/gen-types.mjs`) | regenerate `src/ae-api.d.ts` from `inventories/scripting/generated/symbols.json` |
 
 ## How ES3 compatibility is proven
 
 Two **separate** checks, reported under distinct diagnostic codes —
 syntax-legality and host-API availability are different questions:
 
-1. **ES3 grammar proof** (`src/es3-syntax.mjs`): the emitted JSX is
+1. **ES3 grammar proof** (`src/es3/es3/syntax.mjs`): the emitted JSX is
    parsed by acorn at `ecmaVersion: 3` — a real recursive-descent ES3
    grammar, not a node-kind whitelist. It accepts what ES3 accepts
    (array trailing commas, `with`, labels) and rejects what ES3 rejects
@@ -33,7 +33,7 @@ syntax-legality and host-API availability are different questions:
    false`) in identifier position. Object-literal keys
    (`{ default: 1 }`) are tolerated — JScript/ExtendScript accepts them
    and transpilers emit them.
-2. **Runtime API compatibility** (`src/es3-api.mjs`): a curated table
+2. **Runtime API compatibility** (`src/es3/es3/api.mjs`): a curated table
    of builtins absent from the ExtendScript ES3 host (`JSON.*`,
    `Object.keys/defineProperty/setPrototypeOf/create/…`, `Date.now`,
    `Math.trunc`, `String.fromCodePoint`, unambiguous ES5 prototype
@@ -42,7 +42,7 @@ syntax-legality and host-API availability are different questions:
    `String.fromCharCode`, `String/Array.prototype.indexOf`,
    `Function.prototype.call/apply` are all legal ES3.
 
-Source lint (`lint`, `lintSourceAst` in `src/es3-ast.mjs`) is a third,
+Source lint (`lint`, `lintSourceAst` in `src/es3/es3/ast.mjs`) is a third,
 source-level pass: module-syntax rules, bare import specifiers, object
 accessors, and the same API table — it rejects constructs that cannot
 survive the pipeline; it is not itself a proof.
@@ -55,7 +55,7 @@ survive the pipeline; it is not itself a proof.
   (`$`, `app`, … — covered name-level by `check`/`ae-api.d.ts`),
   host-object quirks, JScript deviations, Unicode/number edge cases,
   or behavior differences between ES3-spec and the real engine.
-- **Curated table, not exhaustive.** `es3-api.mjs` lists absences we are
+- **Curated table, not exhaustive.** `es3/api.mjs` lists absences we are
   confident about. `.indexOf` is deliberately unflagged (ES3 on String,
   ES5 on Array — name alone cannot distinguish). A member absent from
   the table is not proof it exists on the host.
@@ -63,7 +63,7 @@ survive the pipeline; it is not itself a proof.
   need ES5 builtins fail closed: class fields under define semantics
   emit `Object.defineProperty`, class inheritance emits tsc's
   `__extends` (`Object.setPrototypeOf`/`Object.create`). Use
-  `useDefineForClassFields: false` (see `fixtures/project-helpers`) and
+  `useDefineForClassFields: false` (see `fixtures/project-downlevel`) and
   avoid `extends` for ES3-clean output.
 - acorn `ecmaVersion: 3` is the closest machine-checkable ES3 grammar;
   it is not a spec-certified parser.
@@ -110,7 +110,7 @@ survive the pipeline; it is not itself a proof.
 
 ## Verification
 
-- `node tests/run.mjs` — 41 unit/fake tests (ES3 grammar adversarial
+- `node run-tests.mjs` — 41 unit/fake tests (ES3 grammar adversarial
   cases, runtime-API table cases, false-positive/miss regressions,
   bundler-helper builds, multi-file bundle, two-hop sourcemap,
   generated typings, CLI).

@@ -2,7 +2,7 @@
  * tools.mjs — the dev-loop MCP tools (Issue #20, CAP051 slice;
  * ae_panel added for Issue #436 / ae-a8n#343).
  *
- * Thin wrappers over ../dev-loop/devloop.mjs — the ONLY
+ * Thin wrappers over ../dev-loop/devcycle.mjs — the ONLY
  * dispatch path is runOperation() underneath execute()/verify(). This
  * file adds no permission path:
  *
@@ -28,7 +28,7 @@
  * Every result payload carries the session/registry evidence level —
  * fake/mock results are never presented as real-host verification.
  */
-import { discover, inspect, execute, verify, sessionStatus, DEVLOOP_SCHEMA } from "../dev-loop/devloop.mjs";
+import { discover, inspect, execute, verify, sessionStatus, DEVLOOP_SCHEMA } from "../dev-loop/devcycle.mjs";
 import { failureOutcome, normalizedOutcome, isUnknownOutcome } from "../dev-loop/outcomes.mjs";
 import { recordFromExecuteResult } from "../dev-loop/failure-record.mjs";
 import {
@@ -38,11 +38,11 @@ import {
   attachedTargetGuardVerdict,
   attachedGuiObservation,
 } from "../dev-loop/supervision.mjs";
-import { sessionDirFor, aeA8nModuleFor } from "../a8n-transport/supervision.mjs";
-import { panelAct, validatePanelArgs, PANEL_ACTIONS, PANEL_SCHEMA } from "../dev-loop/gui-panel.mjs";
-import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS, WORKSPACE_SCHEMA } from "../dev-loop/gui-workspace.mjs";
-import { evidenceAct, validateEvidenceArgs, EVIDENCE_ACTIONS, EVIDENCE_SCHEMA } from "../dev-loop/gui-evidence.mjs";
-import { inputAct, validateInputArgs, INPUT_ACTIONS, INPUT_SCHEMA } from "../dev-loop/gui-input.mjs";
+import { sessionDirFor, aeA8nModuleFor } from "../a8n-transport/lifecycle/supervision.mjs";
+import { panelAct, validatePanelArgs, PANEL_ACTIONS, PANEL_SCHEMA } from "../dev-loop/gui/panel.mjs";
+import { workspaceAct, validateWorkspaceArgs, WORKSPACE_ACTIONS, WORKSPACE_SCHEMA } from "../dev-loop/gui/workspace.mjs";
+import { evidenceAct, validateEvidenceArgs, EVIDENCE_ACTIONS, EVIDENCE_SCHEMA } from "../dev-loop/gui/evidence.mjs";
+import { inputAct, validateInputArgs, INPUT_ACTIONS, INPUT_SCHEMA } from "../dev-loop/gui/input.mjs";
 
 export const MCP_SCHEMA = "ae-devtools.mcp/v1";
 
@@ -234,7 +234,7 @@ function isBadOutcome(result) {
 // diagnostics/collectors.mjs is loaded lazily and only on the failure
 // path: a damaged/partial install degrades to an honest "unavailable"
 // diagnostics block instead of keeping the whole MCP server from
-// starting (same discipline as devtools-cli/diagnostics.mjs).
+// starting (same discipline as core/diagnostics.mjs).
 let collectorsPromise = null;
 function diagnosticsCollectors() {
   collectorsPromise ??= import("../diagnostics/collectors.mjs").then((m) => ({
@@ -300,7 +300,7 @@ function sessionBlock(session) {
   // session-imposed dispatch scope (Issue #366) — attached sessions
   // record exactly which mutating ops were granted at open time.
   return {
-    ...(session.meta ?? {}),
+    ...session.meta,
     kind: session.kind,
     evidenceLevel: session.evidenceLevel,
     policy: session.policy ?? null,

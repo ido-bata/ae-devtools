@@ -21,13 +21,13 @@
       "gh search repos \"after effects mcp\" --limit 30 (2026-11-12)",
       "ae-devtools docs/architecture/research/ (existing research)",
       "ae-a8n ADR-0001 (BenZed/after-effects citation)",
-      "specs/ae-capability-coverage/research.md §4 parity discovery protocol (read from branch 6)"
+      "specs/research.md §4 parity discovery protocol (read from branch 6)"
     ]
   },
   "refreshProcedure": [
     {
       "step": 1,
-      "action": "Re-run the discovery search and diff the candidate set against snapshot/tools.json + NOT_EXAMINED.",
+      "action": "Re-run the discovery search and diff the candidate set against snapshot.json + NOT_EXAMINED.",
       "command": "gh search repos \"after effects mcp\" --limit 30 --json fullName,license,updatedAt,stargazersCount"
     },
     {

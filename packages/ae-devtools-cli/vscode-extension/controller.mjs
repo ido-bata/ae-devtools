@@ -28,11 +28,11 @@ import { closeSessionWithTimeout } from "../dev-loop/session-close.mjs";
 import { createSurfaceGuard } from "../dev-loop/surface-guard.mjs";
 import { lazyConsentAudit } from "../trusted-execution/consent-audit.mjs";
 import { recordsFromExecuteResult, buildPublishPlan } from "./diagnostics.mjs";
-import { resolveAeA8n } from "../a8n-transport/ae-a8n-resolve.mjs";
-import { PANEL_MUTATING_ACTIONS } from "../dev-loop/gui-panel.mjs";
-import { WORKSPACE_MUTATING_ACTIONS } from "../dev-loop/gui-workspace.mjs";
-import { EVIDENCE_MUTATING_ACTIONS } from "../dev-loop/gui-evidence.mjs";
-import { INPUT_MUTATING_ACTIONS } from "../dev-loop/gui-input.mjs";
+import { resolveAeA8n } from "../a8n-transport/resolver.mjs";
+import { PANEL_MUTATING_ACTIONS } from "../dev-loop/gui/panel.mjs";
+import { WORKSPACE_MUTATING_ACTIONS } from "../dev-loop/gui/workspace.mjs";
+import { EVIDENCE_MUTATING_ACTIONS } from "../dev-loop/gui/evidence.mjs";
+import { INPUT_MUTATING_ACTIONS } from "../dev-loop/gui/input.mjs";
 import { buildAttachConfig, writeLaunchJson } from "../vscode-debugger/src/gen.mjs";
 import { validateLaunchJson, hasErrors } from "../vscode-debugger/src/schema.mjs";
 import { runPreflight } from "../vscode-debugger/src/preflight.mjs";
@@ -327,7 +327,7 @@ export function createController(options = {}) {
     /**
      * ae-a8n GUI panel surface (Issue #436 / ae-a8n#343): identify /
      * measure / resize / restore / capture / capabilities via the
-     * ae_panel MCP tool — the same dev-loop/gui-panel.mjs adapter the
+     * ae_panel MCP tool — the same dev-loop/gui/panel.mjs adapter the
      * CLI uses, so runtime facts are identical across surfaces. NOT a
      * registry dispatch: it never crosses runOperation; ae-a8n's own
      * panelMutationGate and UNKNOWN-hold rules apply host-side.
@@ -363,7 +363,7 @@ export function createController(options = {}) {
     /**
      * ae-a8n workspace surface (Issue #438 / ae-a8n#345): observe /
      * listWorkspaces / switchTo / arrange / verifyRestore / capabilities
-     * via the ae_workspace MCP tool — the same dev-loop/gui-workspace.mjs
+     * via the ae_workspace MCP tool — the same dev-loop/gui/workspace.mjs
      * adapter the CLI uses. NOT a registry dispatch: it never crosses
      * runOperation; ae-a8n's workspaceMutationGate and UNKNOWN-hold
      * rules apply host-side (switchTo is permitted on the cleared
@@ -401,7 +401,7 @@ export function createController(options = {}) {
      * ae-a8n GUI-evidence surface (Issue #439 / ae-a8n#346): document /
      * refs / setRefs / artifacts / join / discover / recordStart /
      * recordStop / recordActive / capabilities via the ae_evidence MCP
-     * tool — the same dev-loop/gui-evidence.mjs adapter the CLI uses.
+     * tool — the same dev-loop/gui/evidence.mjs adapter the CLI uses.
      * NOT a registry dispatch: it never crosses runOperation; ae-a8n's
      * §5.7 recording-authorization gate applies host-side and
      * options.authorization passes through VERBATIM. One UI consent
@@ -436,7 +436,7 @@ export function createController(options = {}) {
     /**
      * ae-a8n OS-input surface (Issue #437 / ae-a8n#344): capabilities /
      * identify / IME+clipboard observe / gated mutations via the
-     * ae_input MCP tool — the same dev-loop/gui-input.mjs adapter the
+     * ae_input MCP tool — the same dev-loop/gui/input.mjs adapter the
      * CLI uses. NOT a registry dispatch: ae-a8n's inputMutationGate,
      * GUI lease, focus proof and cleanup apply host-side, and mutation
      * verdicts pass through verbatim (a refusal is evidence, not an
@@ -496,7 +496,7 @@ export function createController(options = {}) {
         // so the command result carries the diagnostics explicitly.
         const diagnostics = validateLaunchJson({
           version: "0.2.0",
-          configurations: [written.config],
+          "configurations": [written.config],
         });
         return {
           schema: EXTENSION_SCHEMA,
@@ -530,7 +530,7 @@ export function createController(options = {}) {
      * always false upstream.
      */
     debugAttach({ hostAppSpecifier, ownedPid, preflightDeps } = {}) {
-      const pid = ownedPid == null || ownedPid === ""
+      const pid = ownedPid === null || ownedPid === undefined || ownedPid === ""
         ? null
         : Number(ownedPid);
       if (pid !== null && !Number.isInteger(pid)) {

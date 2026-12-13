@@ -86,7 +86,7 @@ required — hooks are runtime registrations, not resources (the
   `General Plugin`, Version `65536`, and `CodeMacIntel64` +
   `CodeMacARM64` → `AEProbePluginEntry` — mirrors `Sweetie_PiPL.r`
   structure with original content.
-- `plugin-Info.plist`: `CFBundlePackageType AEGx`, `CFBundleSignature
+- `Info.plist`: `CFBundlePackageType AEGx`, `CFBundleSignature
   FXTC`, `PkgInfo "AEgxFXTC"` — matches SDK sample convention.
 - macOS-only verification: `CodeMacIntel64` + `CodeMacARM64` cover
   both macOS arches. The Windows branch declares `CodeWin64X86` only

@@ -345,7 +345,7 @@ export async function validateExtension(dirArg) {
 
   // 7. honest load-proof status — ALWAYS NOT RUN
   checks.push(check("load-proof", "info",
-    "NOT RUN — static validation only; real CEP load requires LOAD-PROOF.md and an owned AE session"));
+    "NOT RUN — static validation only; real CEP load requires docs/LOAD-PROOF.md and an owned AE session"));
 
   const ok = checks.every((c) => c.status !== "fail");
   return {
@@ -355,7 +355,7 @@ export async function validateExtension(dirArg) {
     loadProof: "NOT RUN",
     loadProofNote:
       "validate is static/fake-level evidence. It never loads the extension into After Effects. " +
-      "See LOAD-PROOF.md for the gated real-host procedure.",
+      "See docs/LOAD-PROOF.md for the gated real-host procedure.",
   };
 }
 

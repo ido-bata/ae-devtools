@@ -25,9 +25,9 @@ import { fileURLToPath } from "node:url";
 
 import { buildFile } from "./src/build.mjs";
 import { lookup } from "./src/sourcemap.mjs";
-import { arg } from "../devtools-cli/argv.mjs";
-import { createEvalDispatch, aeDevtoolsSourceRef } from "../devtools-cli/real-run-kit.mjs";
-import { openRealRunSession } from "../dev-loop/real-run-session.mjs";
+import { arg } from "../core/argv.mjs";
+import { createEvalDispatch, aeDevtoolsSourceRef } from "../core/real-kit.mjs";
+import { openRealRunSession } from "../dev-loop/real-session.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = join(HERE, "fixtures");
@@ -121,7 +121,7 @@ try {
   // ExtendScript reports a line but no column; column 0 can precede the
   // first mapping segment, so query past the line end — every segment on
   // a generated line here maps to the same source line.
-  const mapped = hostLine != null ? lookup(badBuild.map, hostLine, 1e9) : null;
+  const mapped = hostLine !== null && hostLine !== undefined ? lookup(badBuild.map, hostLine, 1e9) : null;
   step("dispatch.runtime-error", {
     ok: run3.outcome === "FAILED",
     outcome: run3.outcome,
@@ -130,7 +130,7 @@ try {
     hostLine,
   });
   step("sourcemap.to-source", {
-    ok: mapped != null && mapped.line === 3 && /runtime-error\.ts$/.test(mapped.source ?? ""),
+    ok: mapped !== null && mapped !== undefined && mapped.line === 3 && /runtime-error\.ts$/.test(mapped.source ?? ""),
     mapped,
   });
 
@@ -156,12 +156,12 @@ try {
   step("mystery.build", { ok: mBuild.status === "ok", status: mBuild.status });
   const mRun = await dispatch(mBuild.output, `tc-mystery-${Date.now()}`);
   const mLine = mRun.error?.line ?? null;
-  const mMapped = mLine != null ? lookup(mBuild.map, mLine, 1e9) : null;
+  const mMapped = mLine !== null && mLine !== undefined ? lookup(mBuild.map, mLine, 1e9) : null;
   const diagnosed =
     mRun.outcome === "FAILED" &&
     typeof mRun.error?.message === "string" &&
     mRun.error.message.includes(badId) &&
-    mMapped != null && mMapped.line === 3;
+    mMapped !== null && mMapped !== undefined && mMapped.line === 3;
   step("mystery.detect+diagnose", {
     ok: diagnosed,
     outcome: mRun.outcome,

@@ -95,7 +95,7 @@ never with the same id (§4).
 | **Channel not private** (POSIX group/other bits set; note: POSIX modes are insufficient on Windows — see the Windows row in `EVIDENCE.md`) | `BLOCKED` (`CHANNEL_NOT_PRIVATE`) before anything is written | Environment-proven, pre-dispatch. `requestState = NOT_SENT`. |
 | **AE not running at all** (probe pre-check, owned-session gate) | `BLOCKED` (`TARGET_NOT_RUNNING`) | Pre-dispatch environment fact. This pre-check is **only** about *process existence of the intended owned target*; it never inspects or touches the user's AE instance. |
 
-Client-side classification happens in `probe.mjs` `classifyReply`;
+Client-side classification happens in `client.mjs` `classifyReply`;
 `tests/outcome-classification.test.mjs` pins the mapping table.
 
 ## 4. Anti-double-send (no-resend) invariants
@@ -125,7 +125,7 @@ must uphold, and the fake-responder tests enforce for this harness:
    which a fresh claim could be displaced. Provably dead claims are swept
    by the next winner; they can never block. The claim deadline is the
    same deadline as send+poll — enforced by
-   `tests/one-in-flight-processes.test.mjs`, including a concurrent
+   `tests/in-flight.test.mjs`, including a concurrent
    reclaim-of-expired-claim regression.
 3. **No automatic retry:** no timer, loop, or error path re-issues a
    request. Timeout yields `UNKNOWN` and returns. The only re-run is a

@@ -14,10 +14,10 @@ import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { createServer, SERVER_NAME } from "../server.mjs";
+import { createServer, SERVER_NAME } from "../stdio.mjs";
 import { loadTrustedCodec, createJsxRunner } from "../../trusted-execution/runner.mjs";
-import { openFakeSession } from "../../devtools-cli/fake-session.mjs";
-import { reapRun } from "../../devtools-cli/session-guard.mjs";
+import { openFakeSession } from "../../core/fake-session.mjs";
+import { reapRun } from "../../core/session-guard.mjs";
 import { supervisionReport as upstreamSupervisionReport } from "@ido-bata/ae-a8n";
 
 // Fake a8n-shaped sessions carry the same aeA8nModule openSliceSession
@@ -28,7 +28,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, existsSync, writeFileSy
 import { tmpdir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SERVER = join(HERE, "..", "server.mjs");
+const SERVER = join(HERE, "..", "stdio.mjs");
 
 function tempRunsDir() {
   return mkdtempSync(join(tmpdir(), "ae-devtools-mcp-runs-"));
@@ -1492,10 +1492,10 @@ test("ae_input dispatches to the session input handle and returns audit records 
     available: true,
     reason: null,
     capabilities: () => ({ platform: "darwin", capabilities: { keyPosting: "supported" } }),
-    input: (locator) => ({
+    input: (_locator) => ({
       identify: async () => ({ pid: 42, surface: { attribution: "owned" } }),
       imeModeQuery: async () => ({ mode: null }),
-      press: async (key, options) => ({
+      press: async (_key, _options) => ({
         operationId: "op-1", operation: "press", verdict: "refused",
         refusal: { code: "refused", reason: "inputMutationGate closed" },
         cleanup: { released: true }, observedAt: "2026-12-02T00:00:00.000Z",

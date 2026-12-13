@@ -37,7 +37,7 @@ export function makeRecord(init: CapabilityRecordInit): CapabilityRecord {
       implementation: "unknown",
       verification: "not-run",
       evidenceRefs: [],
-      ...(init.coverage ?? {}),
+      ...init.coverage,
     },
   };
   if (init.links !== undefined) base.links = init.links;

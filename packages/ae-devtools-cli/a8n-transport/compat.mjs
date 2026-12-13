@@ -23,7 +23,7 @@
  * `--ae-a8n-root` build is judged by the same exports.
  */
 import { runHandshakeContractChecks } from "./contract.mjs";
-import { resolveAeA8n } from "./ae-a8n-resolve.mjs";
+import { resolveAeA8n } from "./resolver.mjs";
 
 /** Exports the resolved ae-a8n module must provide for this transport. */
 export const REQUIRED_AE_A8N_CONTRACT = {
@@ -45,7 +45,7 @@ export function missingContractExports(mod) {
   const missing = [];
   for (const [name, kind] of Object.entries(REQUIRED_AE_A8N_CONTRACT)) {
     const value = mod?.[name];
-    const ok = kind === "function" ? typeof value === "function" : value != null;
+    const ok = kind === "function" ? typeof value === "function" : value !== null && value !== undefined;
     if (!ok) missing.push(name);
   }
   return missing;
@@ -100,7 +100,7 @@ export function aeA8nHandshakeError({ source, version, failures }) {
  * Resolve ae-a8n and report its contract status WITHOUT launching AE.
  * Never throws: resolution failures come back as `{ resolvable: false }`.
  * Resolution itself is delegated to the shared resolver
- * (ae-a8n-resolve.mjs, Issue #253) — the same root-vs-npm mechanics
+ * (resolver.mjs, Issue #253) — the same root-vs-npm mechanics
  * session.mjs uses, so the probe can never disagree with the launcher
  * about which ae-a8n a run would bind.
  *

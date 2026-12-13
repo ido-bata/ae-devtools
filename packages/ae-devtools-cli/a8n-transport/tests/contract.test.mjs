@@ -24,11 +24,11 @@ import {
   HANDSHAKE_CONTRACT_CHECK_IDS,
 } from "../contract.mjs";
 import { probeAeA8n } from "../compat.mjs";
-import { openSliceSession } from "../session.mjs";
+import { openSliceSession } from "../lifecycle/session.mjs";
 import * as okModule from "./fixtures/handshake-ok.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OK_FIXTURE_URL = pathToFileURL(join(HERE, "fixtures", "handshake-ok.mjs")).href;
+const OK_FIXTURE_URL = pathToFileURL(join(HERE, "fixtures/handshake-ok.mjs")).href;
 
 function fixtureRoot(indexJs) {
   const root = mkdtempSync(join(tmpdir(), "a8n-contract-"));

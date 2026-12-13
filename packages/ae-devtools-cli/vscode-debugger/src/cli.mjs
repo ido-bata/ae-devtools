@@ -23,7 +23,7 @@ import { buildAttachConfig, writeLaunchJson } from "./gen.mjs";
 import { validateLaunchJson, hasErrors } from "./schema.mjs";
 import { parseJsonc, printParseErrorCode } from "./jsonc.mjs";
 import { runPreflight } from "./preflight.mjs";
-import { parseArgs } from "../../devtools-cli/argv.mjs";
+import { parseArgs } from "../../core/argv.mjs";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const { pos, flags } = parseArgs(rest);
@@ -104,8 +104,8 @@ switch (cmd) {
   case "preflight": {
     const spec = arg("--host-app-specifier");
     const pidRaw = arg("--owned-pid");
-    const ownedPid = pidRaw == null ? null : Number(pidRaw);
-    if (pidRaw != null && (!Number.isInteger(ownedPid) || ownedPid <= 0)) {
+    const ownedPid = pidRaw === null || pidRaw === undefined ? null : Number(pidRaw);
+    if (pidRaw !== null && pidRaw !== undefined && (!Number.isInteger(ownedPid) || ownedPid <= 0)) {
       out({ schema: "ae-devtools.vscode-debugger.preflight/v1", error: `--owned-pid must be a positive integer, got ${JSON.stringify(pidRaw)}` }, 2);
       break;
     }

@@ -19,7 +19,7 @@
  * Collection entry points accept the SAME shapes the rest of the
  * package produces: execute/verify outcomes (scripting-adapters
  * execute.mjs), transport outcomes, and agent-loop reports
- * (agent-loop/loop.mjs diagnostics are already canonical records).
+ * (agent-loop/cycle.mjs diagnostics are already canonical records).
  */
 import { resolveDiagnosticsSource } from "../diagnostics/source-map.mjs";
 import { fromAeError, fromTransportOutcome } from "../diagnostics/collectors.mjs";
@@ -158,7 +158,7 @@ export function recordsFromExecuteResult(result, ctx = {}) {
 
 /**
  * Collect canonical records from an agent-loop report
- * (agent-loop/loop.mjs). report.diagnostics are already
+ * (agent-loop/cycle.mjs). report.diagnostics are already
  * ae-devtools.diagnostics/v1 records; each is re-validated and
  * malformed entries are dropped, never coerced.
  */

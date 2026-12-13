@@ -9,7 +9,7 @@
  * Backends:
  *   fake — deterministic in-process fake (agent-loop fake host + vm).
  *          Evidence level: fake/mock only.
- *   a8n  — owned real-AE session via dev-loop/real-run-session
+ *   a8n  — owned real-AE session via dev-loop/real-session
  *          (ae-a8n registry resolution, run-guard marker, attested
  *          process evidence). Opt-in via --backend a8n. NEVER attaches
  *          to or signals a foreign AE process; owned-pid operations
@@ -35,7 +35,7 @@ const FAKE_PIN = Object.freeze({
 
 /** Load the S2 broken-script fixture shipped with this module. */
 export function s2FixtureSource() {
-  return readFileSync(join(HERE, "fixtures", "s2-broken.jsx"), "utf8");
+  return readFileSync(join(HERE, "s2-broken.jsx"), "utf8");
 }
 
 function sha(text) {
@@ -167,7 +167,7 @@ export function createFakeBackend({ scenario }) {
     id: "fake",
     state,
 
-    environment() {
+    env() {
       return {
         backend: "fake",
         evidenceLevel: "fake/mock only",
@@ -342,7 +342,7 @@ export async function createA8nBackend({ scenario, installDir, workdir, aeA8nRoo
     throw e;
   }
 
-  const { openRealRunSession } = await import("../dev-loop/real-run-session.mjs");
+  const { openRealRunSession } = await import("../dev-loop/real-session.mjs");
   const state = baseState();
 
   const isS1 = scenario.id === "S1-startup-crash-repair";
@@ -595,7 +595,7 @@ export async function createA8nBackend({ scenario, installDir, workdir, aeA8nRoo
     get guard() { return opened?.guard ?? null; },
     get slice() { return slice; },
 
-    environment() {
+    env() {
       return {
         backend: "a8n",
         evidenceLevel: "verified on real host (owned launch)",
@@ -927,7 +927,7 @@ export async function createA8nBackend({ scenario, installDir, workdir, aeA8nRoo
     },
   };
 
-  // For S2/S3 keep the historical eager open so environment() and the
+  // For S2/S3 keep the historical eager open so env() and the
   // first agent step see a live session exactly as before; S1 stays lazy
   // because its anomaly IS the first open.
   if (!isS1) {

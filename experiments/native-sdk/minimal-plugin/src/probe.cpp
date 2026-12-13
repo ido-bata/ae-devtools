@@ -56,7 +56,7 @@
 /* probe.start and the matching suite releases. AEGP_WriteToDebugLog*/
 /* itself cannot self-evidence: its evidence is the existence of   */
 /* the run's output. See                                              */
-/* specs/ae-capability-coverage/contracts/native-probe-result.md   */
+/* specs/contracts/native-probe-result.md   */
 /* (branch 19) for the result contract these lines feed.           */
 /*                                                                 */
 /* READ-ONLY CONTRACT: every AEGP call is a query/getter or a      */
@@ -68,7 +68,7 @@
 
 #include <AE_GeneralPlug.h>
 
-#include "native_intake.h"
+#include "channel/native_intake.h"
 
 #include <stdarg.h>
 #include <stdio.h>

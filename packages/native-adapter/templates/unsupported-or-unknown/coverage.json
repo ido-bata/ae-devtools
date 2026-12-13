@@ -1,0 +1,8 @@
+{
+  "class": "unsupported-or-unknown",
+  "state": "unsupported-or-unknown",
+  "symbols": 552,
+  "implemented": false,
+  "verifiedOnRealHost": false,
+  "note": "Extractor could not attribute; see unknownByReason. Requires per-family review (CAP047)."
+}

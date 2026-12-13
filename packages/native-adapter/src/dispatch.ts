@@ -40,7 +40,7 @@
  *   (`sessionId` + `aeVersion`) — a result is only meaningful against
  *   the session it was produced in.
  *
- * Normative description: specs/ae-capability-coverage/contracts/native-dispatch.md
+ * Normative description: specs/contracts/native-dispatch.md
  */
 
 import {
@@ -837,7 +837,7 @@ export type DispatchOutcome = (typeof DISPATCH_OUTCOMES)[number];
 export type DispatchSessionPin = {
   sessionId: string;
   aeVersion: string;
-  sdkRelease?: { identifier: string; distribution: string };
+  sdkRelease?: { "identifier": string; distribution: string };
 };
 
 export type DispatchRequest = {
@@ -1010,7 +1010,7 @@ export function validateDispatchSessionPin(value: unknown): string[] {
   if (!isNonEmptyString(value.aeVersion)) errors.push("session.aeVersion must be a non-empty string");
   if (value.sdkRelease !== undefined) {
     if (!isRecord(value.sdkRelease) ||
-        !isNonEmptyString(value.sdkRelease.identifier) ||
+        !isNonEmptyString(value.sdkRelease["identifier"]) ||
         !isNonEmptyString(value.sdkRelease.distribution)) {
       errors.push("session.sdkRelease must carry identifier and distribution strings");
     }

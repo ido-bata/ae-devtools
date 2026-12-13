@@ -14,7 +14,7 @@
  *
  * The probes are bundled under ./extendscript/ inside this extension
  * (pre-inlined copies of the probes in ../extendscript/ with
- * lib/util.jsx expanded, because evalScript strings do not process
+ * util.jsx expanded, because evalScript strings do not process
  * #include).
  * CEP restricts file reads to the extension directory, so probes must
  * live inside the bundle.
@@ -24,20 +24,20 @@
 
   // Resolve the probes directory once. The panel's install root is
   // its own folder; the extendscript probes sit alongside it.
-  var PROBES = {
+  const PROBES = {
     "01": "./extendscript/01-version.jsx",
-    "02": "./extendscript/02-active-item.jsx",
-    "03": "./extendscript/03-mutate-then-inspect.jsx",
+    "02": "./extendscript/02-activeItem.jsx",
+    "03": "./extendscript/03-mutateInspect.jsx",
     "04": "./extendscript/04-exception.jsx",
-    "05": "./extendscript/05-concurrent-A.jsx",
-    "06": "./extendscript/06-concurrent-B.jsx",
+    "05": "./extendscript/05-concurrent.jsx",
+    "06": "./extendscript/06-concurrent.jsx",
     "07": "./extendscript/07-snapshot.jsx",
     "08": "./extendscript/08-identity.jsx"
   };
 
   function setResult(label, err, value) {
-    var el = document.getElementById("result");
-    var payload = {
+    const el = document.getElementById("result");
+    const payload = {
       probe: label,
       err: err || null,
       value: value !== undefined ? value : null
@@ -46,7 +46,7 @@
   }
 
   function setApiVersion(v) {
-    var el = document.getElementById("api-version");
+    const el = document.getElementById("api-version");
     el.textContent = JSON.stringify(v);
   }
 
@@ -55,7 +55,7 @@
       setResult(probeKey, { kind: "no_csinterface" }, null);
       return;
     }
-    var path = PROBES[probeKey];
+    const path = PROBES[probeKey];
     if (!path) {
       setResult(probeKey, { kind: "unknown_probe" }, null);
       return;
@@ -74,14 +74,14 @@
   }
 
   function wire() {
-    var ids = ["01", "02", "03", "04", "05", "06", "07", "08"];
+    const ids = ["01", "02", "03", "04", "05", "06", "07", "08"];
     ids.forEach(function (k) {
-      var btn = document.getElementById("btn-" + k);
+      const btn = document.getElementById("btn-" + k);
       if (btn) btn.addEventListener("click", function () { runProbe(k); });
     });
-    var apiBtn = document.getElementById("btn-api-version");
+    const apiBtn = document.getElementById("btn-api-version");
     if (apiBtn) apiBtn.addEventListener("click", runApiVersion);
-    var clearBtn = document.getElementById("btn-clear");
+    const clearBtn = document.getElementById("btn-clear");
     if (clearBtn) {
       clearBtn.addEventListener("click", function () {
         document.getElementById("result").textContent = "(cleared)";

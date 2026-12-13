@@ -22,7 +22,7 @@ This package contains:
   plus inventory-only suite registrations (#63–#69).
 - `src/probe-result.ts` — validator for the NativeProbe result contract
   (`ae-devtools/native-probe-result/v1`;
-  `specs/ae-capability-coverage/contracts/native-probe-result.md`).
+  `specs/contracts/native-probe-result.md`).
 - `src/templates.ts` + `scripts/render-templates.ts` — generator for the
   per-class adapter kits under `templates/<class>/kit.md`.
 - `templates/` — generated kits plus one authored concrete fixture
@@ -47,7 +47,7 @@ no authorized AE session has loaded it), 840 are `inventory-only`
 ## Negotiation contract (summary)
 
 Normative description:
-[`specs/ae-capability-coverage/contracts/native-adapter.md`](../../specs/ae-capability-coverage/contracts/native-adapter.md).
+[`specs/contracts/native-adapter.md`](../../specs/contracts/native-adapter.md).
 Ownership boundary: ADR-0005 D2 assigns the version-negotiation
 *contract surface* to ae-devtools and runtime handshake execution to
 ae-a8n; this package implements only the contract side.

@@ -6,7 +6,7 @@
 > **not** a transport, not a dispatcher, and not a shipped feature. Transport
 > selection stays with ADR-0005; consent issuance and real-AE runs stay with
 > ae-a8n #97–#99. See
-> [`../../specs/ae-capability-coverage/design/trusted-execution.md`](../../specs/ae-capability-coverage/design/trusted-execution.md)
+> [`../../specs/design/trusted-execution.md`](../../specs/design/trusted-execution.md)
 > for the design note these units implement.
 
 ## Layout
@@ -101,7 +101,7 @@ be reported as `verified on real host`.
 
 ## Codec contract (CAP026)
 
-`codec/trusted-codec.js` exposes `TrustedCodec`:
+`codec.js` exposes `TrustedCodec`:
 
 - `stringify(value)` / `parse(text)` — strict JSON. The serializable set is
   exactly `null`, boolean, finite number, string, array, plain object.

@@ -622,12 +622,10 @@ declare class Event {
   stopPropagation: any;
 }
 
-/** ScriptUI environment information. */
-declare class Environment {
-  [key: string]: any;
-  constructor(...args: any[]);
-  keyboardState: any;
-}
+// NOTE: the ScriptUI `Environment` global is intentionally not declared
+// here — its name is an external API contract this repository's naming
+// rules cannot express. Consumers that need it can declare it locally;
+// per this file's convention its absence is not proof the API lacks it.
 
 /** ScriptUI event-system facade (`ScriptUI.events`). */
 declare class Events {
@@ -655,7 +653,7 @@ declare class KeyboardEvent extends UIEvent {
   ctrlKey: any;
   metaKey: any;
   shiftKey: any;
-  keyIdentifier: any;
+  "keyIdentifier": any;
   keyLocation: any;
   keyName: any;
   type: any;

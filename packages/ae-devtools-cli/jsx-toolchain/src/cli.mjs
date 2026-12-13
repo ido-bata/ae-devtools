@@ -22,13 +22,13 @@
  */
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { statSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { buildFile, buildProject } from "./build.mjs";
 import { checkFile, checkProject } from "./check.mjs";
-import { lintSource, hasErrors } from "./es3-lint.mjs";
+import { lintSource, hasErrors } from "./es3/lint.mjs";
 import { lookup } from "./sourcemap.mjs";
 import { resolvePosition } from "./bundle.mjs";
-import { arg } from "../../devtools-cli/argv.mjs";
+import { arg } from "../../core/argv.mjs";
 
 const [cmd, ...args] = process.argv.slice(2);
 
@@ -102,7 +102,7 @@ switch (cmd) {
   case "build": {
     const f = needFile();
     const r = buildFile(f, { outDir: outDirArg() });
-    const { output, map, ...rest } = r; // don't echo full artifact on stdout
+    const { output, map: _map, ...rest } = r; // don't echo full artifact on stdout
     out({ ...rest, jsxBytes: output?.length ?? 0 }, r.status === "ok" ? 0 : 1);
     break;
   }
@@ -110,7 +110,7 @@ switch (cmd) {
     const f = needFile();
     const name = arg("--name", args) ?? null;
     const r = await buildProject(f, { outDir: outDirArg(), name });
-    const { output, map, bundleMap, ...rest } = r;
+    const { output, map: _map, bundleMap: _bundleMap, ...rest } = r;
     out({
       ...rest,
       jsxBytes: output?.length ?? 0,

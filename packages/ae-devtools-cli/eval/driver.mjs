@@ -67,7 +67,7 @@ export function createAgentContext({ scenario, backend, trace, usage, startedAt 
         throw e;
       }
     },
-    async _call(kind, fn, data = {}) {
+    async _call(kind, fn, _data = {}) {
       this.iteration();
       // Semantic action type = the surface call name so the oracle can
       // find observe/classify/recover/verifySession actions directly.

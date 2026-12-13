@@ -36,7 +36,7 @@
  */
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { resolve, join, basename } from "node:path";
-import { isMainEntry } from "../devtools-cli/is-main-entry.mjs";
+import { isMainEntry } from "../core/main-entry.mjs";
 import { lookup, parseMappings } from "../jsx-toolchain/src/sourcemap.mjs";
 
 export const SOURCE_MAP_RESULT_SCHEMA = "ae-devtools.diagnostics.source-map/v1";

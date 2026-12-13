@@ -51,7 +51,7 @@ description: Skill progressive disclosure entrypoint. AGENTS.md §17 pointer ind
 
 Skill file 内に path 修飾なしで現れる `ADR-NNNN`、`organization/`、`docs/`、`templates/` への
 参照は、 **配布元 `rebuildup/project-init` の canonical source** を指す。このリポジトリ固有の
-ADR は [`docs/architecture/decisions/`](../docs/architecture/decisions/) にあり、番号体系が
+ADR は [`docs/adr/`](../docs/adr/) にあり、番号体系が
 異なるため混同しない。対応関係が必要な場合は各 Skill 本文の記述と本リポジトリの ADR を照合する
 （例: skill 内の release merge authorization は本リポジトリでは
 `ADR-0012-release-merge-authorization.md` が対応する）。
@@ -65,7 +65,9 @@ local 側での link 修正は行わない。参照先を確認する場合は�
 
 ## Sync / freshness
 
-- source: `rebuildup/project-init`（floating。freeze が必要なら ADR で明示する）
+- source: `rebuildup/project-init`（floating。freeze が必要なら ADR で明示する）。
+  例外として `quality-gate` のみ #470 で `rebuildup/aude-skills` `v0.17.1` へ先行同期済み
+  （vendored path の temporary-token 違反解消。残りの skill は #471 の移行で追従する）
 - install layout は本リポジトリでは `skills/` への vendor 方式を維持する
   （`.agents/skills/` + `.claude/skills/` の canonical layout からの意図的な deviation。
   `AGENTS.md` §17 と [`docs/development.md`](../docs/development.md) の field ownership が
@@ -73,7 +75,7 @@ local 側での link 修正は行わない。参照先を確認する場合は�
 - `skills-lock.json` は source / commit / skill path / folder content hash の durable metadata。
   hash は skills CLI (`bunx skills`, v2 format) の `computeSkillFolderHash` と同一手順
   （version 2 format）で、vendor した directory 全体を対象に計算する。
-  `scripts/verify-skills-lock.mjs` が lock 記載 hash と `skills/<name>/` の実内容を照合する
+  `scripts/verify-skills.mjs` が lock 記載 hash と `skills/<name>/` の実内容を照合する
 - 更新手順: `bunx skills add rebuildup/project-init --skill '*' --agent claude-code --agent codex -y`
   を scratch directory で実行して `.agents/skills/` と `skills-lock.json` を得た後、
   `skills/` へ反映する。`writing-discipline` は配布元が `rebuildup/writing-skills` のため
@@ -85,6 +87,6 @@ local 側での link 修正は行わない。参照先を確認する場合は�
 ## 関連 canonical
 
 - `AGENTS.md` §17 pointer index
-- `docs/architecture/decisions/README.md`
+- `docs/adr/README.md`
 - `docs/development.md` §Quality profile
 - `docs/security.md` §Security advisory intake

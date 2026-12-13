@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,7 @@ import {
   parseIpsReport,
   runTimeoutRecovery,
   verifyHostExit,
-} from "../orchestrator.mjs";
+} from "../engine.mjs";
 import {
   crashEvidenceToDiagnostics,
   exitVerificationToDiagnostics,
@@ -36,7 +36,7 @@ import { t, at, finish } from "../../scripts/testkit.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, "..", "cli.mjs");
-const FAKE_A8N = join(HERE, "fixtures", "fake-a8n");
+const FAKE_A8N = join(HERE, "fake-a8n");
 
 function tmp() { return mkdtempSync(join(tmpdir(), "ae-rec-orch-")); }
 
@@ -647,7 +647,7 @@ function cliJson(args, env = {}) {
 }
 
 /**
- * Write a fake-a8n config (see fixtures/fake-a8n/dist/index.js) into a fresh
+ * Write a fake-a8n config (see fake-a8n/dist/index.js) into a fresh
  * tmp dir and return { root, env } for cliJson. Liveness is NOT faked —
  * tests must pass real live/dead pids through the config and flags.
  */
@@ -1057,7 +1057,7 @@ t("crashEvidenceToDiagnostics: incomplete collection -> warning, empty complete 
 
 // ------------------------------------------------ supervision verdicts (Issue #408)
 // Fake level only: supervision reports are built as plain objects matching
-// the ae-a8n.supervision/v1 contract consumed by a8n-transport/supervision.mjs.
+// the ae-a8n.supervision/v1 contract consumed by a8n-transport/lifecycle/supervision.mjs.
 // No AE, no monitor, no GUI.
 
 function supDoc(overrides = {}) {

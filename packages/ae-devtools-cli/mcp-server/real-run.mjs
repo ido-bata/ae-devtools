@@ -2,7 +2,7 @@
 /**
  * real-run.mjs — opt-in REAL-AE verification for the MCP server.
  *
- * Drives `mcp-server/server.mjs` over stdio (NDJSON) against a real AE
+ * Drives `mcp-server/stdio.mjs` over stdio (NDJSON) against a real AE
  * session and records every frame to a JSON evidence file. REAL AE ONLY —
  * never run against the fake session and present the result as real-host
  * evidence.
@@ -16,7 +16,7 @@
  *   AE_DEVTOOLS_CLI  — ae-devtools-cli package root (default: this file's package)
  *   A8N_ROOT         — ae-a8n checkout root with a built dist/ (a8n session only)
  *   AE_INSTALL_DIR   — AE install dir forwarded to the session opener
- *   MCP_OUT          — evidence output path (default: ./mcp-real-run.json)
+ *   MCP_OUT          — evidence output path (default: ./mcp-real.json)
  *
  * The scenario is deliberately minimal and non-destructive beyond one
  * disposable comp: initialize → ae_discover → ae_execute(item.addComp,
@@ -28,8 +28,8 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { arg } from "../devtools-cli/argv.mjs";
-import { spawnMcpStdio, withTimeout, aeDevtoolsSourceRef } from "../devtools-cli/real-run-kit.mjs";
+import { arg } from "../core/argv.mjs";
+import { spawnMcpStdio, withTimeout, aeDevtoolsSourceRef } from "../core/real-kit.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = process.env.AE_DEVTOOLS_CLI ?? join(HERE, "..");
@@ -38,13 +38,13 @@ const OUT =
   join(HERE, "evidence", `mcp-real-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
 
 const session = arg("--session") ?? "a8n";
-const serverArgs = ["mcp-server/server.mjs", "--session", session];
+const serverArgs = ["mcp-server/stdio.mjs", "--session", session];
 const a8nRoot = arg("--ae-a8n-root") ?? process.env.A8N_ROOT;
 if (a8nRoot) serverArgs.push("--ae-a8n-root", a8nRoot);
 const installDir = arg("--install-dir") ?? process.env.AE_INSTALL_DIR;
 if (installDir) serverArgs.push("--install-dir", installDir);
 // a8n-attached target pins + mutation scope pass straight through to
-// server.mjs (Issue #366): --project-file, --ae-version, and repeated
+// stdio.mjs (Issue #366): --project-file, --ae-version, and repeated
 // --allow-mutation <opId>.
 const projectFile = arg("--project-file");
 if (projectFile) serverArgs.push("--project-file", projectFile);
@@ -67,7 +67,7 @@ const rec = (o) => {
 const sourceRef = await aeDevtoolsSourceRef(HERE);
 rec({ event: "source", sourceSha: sourceRef.head, sourceDirty: sourceRef.dirty });
 
-// NDJSON stdio client harness shared with conformance/mcp-real-run.mjs
+// NDJSON stdio client harness shared with conformance/mcp-real.mjs
 // (Issue #197).
 const { child, send, notify, call } = spawnMcpStdio({
   scriptArgs: serverArgs,

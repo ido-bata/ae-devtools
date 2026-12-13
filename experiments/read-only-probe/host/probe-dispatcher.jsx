@@ -1,4 +1,4 @@
-/*
+/* oxlint-disable no-var -- ExtendScript ES3 target: let/const do not exist in this engine. */ /*
  * probe-dispatcher.jsx — read-only, explicitly activated AE-side probe.
  *
  * Experiment: ae-devtools #13 (CAP021-CAP024). This is a MEASUREMENT
@@ -25,11 +25,12 @@
  * ES3 only: no let/const, no arrow functions, no JSON (the codec file is
  * loaded instead), no Array.prototype.forEach, no Date.toISOString.
  */
+
 (function () {
   var root = new Folder("__PROBE_ROOT__");
   var token = "__PROBE_TOKEN__";
   var channelId = "__PROBE_CHANNEL_ID__";
-  var expectedAeVersion = "__PROBE_EXPECTED_AE_VERSION__"; // may be "" (unpinned)
+  var _expectedAeVersion = "__PROBE_EXPECTED_AE_VERSION__"; // may be "" (unpinned)
 
   var inbox = new Folder(root.fsName + "/inbox");
   var outbox = new Folder(root.fsName + "/outbox");
@@ -135,8 +136,8 @@
         activePresent = (pr.activeItem !== null && pr.activeItem !== undefined);
         queueCount = Number(pr.renderQueue.numItems);
       }
-    } catch (e) {
-      // Counts stay at defaults; the snapshot schema treats them as
+    } catch (_e) {
+      void _e; // counts stay at defaults; the snapshot schema treats them as
       // volatile anyway. Never invent numbers.
     }
     return {
@@ -163,7 +164,7 @@
     "probe.sysinfo": identityAndSysinfo
   };
 
-  function identityAndSnapshot(params) {
+  function identityAndSnapshot(_params) {
     var p = identityPayload();
     var s = snapshotPayload();
     p.projectOpen = s.projectOpen;
@@ -173,7 +174,7 @@
     return p;
   }
 
-  function identityAndSysinfo(params) {
+  function identityAndSysinfo(_params) {
     var p = identityPayload();
     var s = sysinfoPayload();
     p.systemFolderName = s.systemFolderName;
@@ -260,17 +261,20 @@
               result: payload
             };
           }
-        } catch (failure) {
+        } catch (_failure) {
+          void _failure;
           reply = refuse(id, "BAD_REQUEST", "request refused");
         }
         try {
           publish(id + ".result.json", reply);
-        } catch (publishError) {
+        } catch (_publishError) {
+          void _publishError;
           // Caller times out UNKNOWN; never retry a claimed request.
         }
         claimed.remove();
       }
-    } catch (error) {
+    } catch (_error) {
+      void _error;
       // A scheduled task must never raise a modal while the human works.
       // No reply means the caller reports UNKNOWN, never a fabricated PASS.
     }

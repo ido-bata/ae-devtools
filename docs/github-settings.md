@@ -26,7 +26,7 @@ gh api repos/ido-bata/ae-devtools/actions/permissions/workflow
 | Ruleset | Refs | Rules |
 | --- | --- | --- |
 | `main-branch-protection` | `refs/heads/main` | PR 必須（merge commit のみ、approval 0、review thread 解決必須）、required checks = ci.yml 全 job + `Verify head branch shape` + `Conformance release gate (CAP056)`、force push / 削除禁止、**bypass なし（admin 含む全員に適用）** |
-| `release-branch-protection` | `refs/heads/release-*` | PR 必須（同上）、required checks = ci.yml 全 job（release-source-check は main 宛 PR のみで走るため対象外）、force push / 削除禁止、bypass なし |
+| `release-branch-protection` | `refs/heads/release-*` | PR 必須（同上）、required checks = ci.yml 全 job（release-source は main 宛 PR のみで走るため対象外）、force push / 削除禁止、bypass なし |
 | `release-tag-protection` | `refs/tags/v*` | update / force push / 削除禁止（tag 作成は許可）、bypass なし |
 
 ```bash

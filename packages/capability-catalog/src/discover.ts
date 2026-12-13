@@ -12,7 +12,7 @@
 import { buildHandshake, type HandshakeResponse } from "./handshake.ts";
 import type { SupportedRelease as CatalogSupportedRelease } from "./coverage.ts";
 import type { ImportedSource } from "./schema.ts";
-import type { SdkAggregateImport as SdkImport } from "./import-sdk.ts";
+import type { SdkAggregateImport as SdkImport } from "./ingest/import-sdk.ts";
 
 export type DiscoveryMeta = {
   /** sha256 of the committed catalog manifest the discovery describes. */

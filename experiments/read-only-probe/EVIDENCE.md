@@ -122,12 +122,12 @@ Recorded verbatim; the artifacts above are pre-fix and are not rewritten:
 
 1. Launch your *own* AE (26.5.3 or 27.0.0), no project, or with a disposable
    scratch project. Do not use the user's working AE session.
-2. `node probe.mjs prepare /abs/path/to/channel` (optionally
+2. `node client.mjs prepare /abs/path/to/channel` (optionally
    `--expect-ae <exact app.version>`).
 3. Activate `probe-start.jsx` inside the owned AE — File → Scripts → Run
    Script File, or an owner-authorized `DoScriptFile`. Never install into a
    Startup folder by tooling.
-4. `node probe.mjs identify|ping|snapshot|sysinfo|diagnose <channel>`.
+4. `node client.mjs identify|ping|snapshot|sysinfo|diagnose <channel>`.
    The first successful `identify` pins the session in `target.json`;
    a later `identify` against a *different* session is REFUSED
    WRONG_TARGET — re-pinning an owned channel on purpose requires the

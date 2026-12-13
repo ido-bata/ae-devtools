@@ -1,6 +1,6 @@
 /**
  * Domain coverage report — projects the catalog manifest onto the domain
- * definitions in `specs/ae-capability-coverage/domains/` (Issue #15/#16
+ * definitions in `specs/domains/` (Issue #15/#16
  * groundwork, CAP032). Writes `generated/domain-coverage.json`.
  *
  * Deterministic: sorted domains, sorted members, sorted generatedFrom.
@@ -17,7 +17,7 @@ import {
   type DomainDefinition,
 } from "../src/domain-coverage.ts";
 
-const DOMAINS_DIR = join(REPO_ROOT, "specs/ae-capability-coverage/domains");
+const DOMAINS_DIR = join(REPO_ROOT, "specs/domains");
 const OUT_PATH = join(REPO_ROOT, "packages/capability-catalog/generated/domain-coverage.json");
 
 function loadDomains(): { definitions: DomainDefinition[]; files: { path: string; sha256: string }[] } {
@@ -30,7 +30,7 @@ function loadDomains(): { definitions: DomainDefinition[]; files: { path: string
     names = [];
   }
   for (const name of names) {
-    const rel = `specs/ae-capability-coverage/domains/${name}`;
+    const rel = `specs/domains/${name}`;
     const bytes = readFileSync(join(REPO_ROOT, rel));
     definitions.push(JSON.parse(bytes.toString("utf8")) as DomainDefinition);
     files.push({

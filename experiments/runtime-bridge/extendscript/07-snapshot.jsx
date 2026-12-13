@@ -10,7 +10,7 @@
  * every AE Scripting attribute; we project only what an external
  * tool can act on without further introspection.
  */
-#include "lib/util.jsx"
+#include "util.jsx"
 
 try {
   var snap = {

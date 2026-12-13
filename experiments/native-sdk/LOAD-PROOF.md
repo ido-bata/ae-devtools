@@ -119,7 +119,7 @@ conformance note:
 
 - Crash, hang or AE quit at any step is `FAIL`/`UNKNOWN` with the artifact
   retained — never retried silently, never reclassified after the fact.
-- Evidence records follow `specs/ae-capability-coverage/design/
+- Evidence records follow `specs/design/
   conformance-evidence.md` (on the #21 branch): platform, AE version+build,
   plugin binary sha256, `sourceSha`, `runId`, artifact hashes,
   `sideEffects: "none-observed"` assertion.

@@ -8,7 +8,7 @@ After Effects を操作する既存ツールを **README の宣伝ではなく�
 
 ## 範囲
 
-- **対象 (CAP001)**: `snapshot/tools.json` に列挙されたツール。GitHub の
+- **対象 (CAP001)**: `snapshot.json` に列挙されたツール。GitHub の
   `gh search repos "after effects mcp"`（2026-11-12 実行、検索条件は `generated/discovery.json`）
   で見つかった主要実装、既存研究で参照済みのリポジトリ（BenZed/after-effects、ido-bata/Ae_LayerNote）、
   および ae-a8n / ae-devtools 自身。
@@ -79,7 +79,7 @@ inventories/tools/
 ## 更新手順（CAP004・再実行可能）
 
 1. **探索差分**: `gh search repos "after effects mcp" --limit 30 --json fullName,license,updatedAt,stargazersCount`
-   を再実行し、`snapshot/tools.json`（調査済み）と `discovery.json` の未調査リストと突合する。
+   を再実行し、`snapshot.json`（調査済み）と `discovery.json` の未調査リストと突合する。
    新規リポジトリは「未調査」として reason 付きで残すか、下記 4 で追加する。
 2. **upstream 差分**: `bun run refresh` — 各 pinned clone を fetch し、pin より新しい commit を報告する。
 3. **再抽出**: `bun run extract` — pinned checkout から決定的に再生成。
@@ -92,7 +92,7 @@ inventories/tools/
 ## 件数（正直な記録）
 
 最終件数は `generated/operations.json` の `counts` を正とする（本 README の記述より機械生成が優先）。
-未調査・未検証の候補は `snapshot/tools.json` の `notExamined` に理由つきで残す。
+未調査・未検証の候補は `snapshot.json` の `notExamined` に理由つきで残す。
 
 ### 2026-11-12 時点の実測値（`bun run extract` の出力）
 

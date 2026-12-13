@@ -1,5 +1,5 @@
 /**
- * Generates generated/coverage-claims.json — the adapter→catalog claim
+ * Generates coverage-claims.json — the adapter→catalog claim
  * feed (Issue #15/#16). Each registry op claims inventory member ids;
  * the capability catalog consumes this file to mark those members
  * `adapter-present` + `automated-fake` — NEVER `verified-real-host`.
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { OPERATIONS } from "../registry.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = join(here, "..", "generated", "coverage-claims.json");
+const out = join(here, "..", "coverage-claims.json");
 // Repo root is four levels up from scripts/ (scripts → scripting-adapters
 // → ae-devtools-cli → packages → root). Deriving the provenance path from
 // the registry module's real location keeps the emitted repo-relative

@@ -8,8 +8,8 @@
  * (capability-catalog section 1.1).
  */
 
-import { fr05State, FR05_STATES, type Fr05State } from "./evidence.ts";
-import type { SdkAggregateImport } from "./import-sdk.ts";
+import { fr05State, FR05_STATES, type Fr05State } from "./acceptance/evidence.ts";
+import type { SdkAggregateImport } from "./ingest/import-sdk.ts";
 import {
   AUTHORITY_VALUES,
   IMPLEMENTATION_AXES,

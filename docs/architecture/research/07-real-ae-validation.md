@@ -14,7 +14,7 @@
 - **After Effects**: **NOT installed.** No AE binary, no ExtendScript
   engine, no CEP, no AE-side scripting environment.
 - **Node.js**: available (used for syntax-checking the
-  `node-server/server.js` stub and for the `crypto.randomBytes`
+  `node-server/main.js` stub and for the `crypto.randomBytes`
   token-generation pattern in the spike script).
 - **Adobe CEP runtime / `CEPHtmlEngine`**: not present; CSInterface.js
   is not available in this environment.
@@ -43,7 +43,7 @@ gating condition as **deferred**.
    daemon stub + `spike.sh`). Each artifact is annotated
    **"Status: UNVERIFIED"** and includes a comment block pointing at
    this validation record.
-3. **Syntax check of `node-server/server.js`** was performed with
+3. **Syntax check of `node-server/main.js`** was performed with
    `node --check` and passed cleanly. This is the only artifact that
    could be mechanically verified in this environment.
 4. **No real-AE probes were run.** All Actual sections in

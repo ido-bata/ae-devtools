@@ -22,7 +22,7 @@ import {
   type ImportedSource,
   type VerificationAxis,
 } from "./schema.ts";
-import type { SdkAggregateImport } from "./import-sdk.ts";
+import type { SdkAggregateImport } from "./ingest/import-sdk.ts";
 import { parseCapabilityId, type IdNamespace } from "./ids.ts";
 
 export { CONTRACT_VERSION };
