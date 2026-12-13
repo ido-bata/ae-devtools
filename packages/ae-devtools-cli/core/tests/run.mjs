@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  beginRun, markSession, endRun, listRuns, reapRun, noteSessionProcess,
+  beginRun, markSession, endRun, listRuns, reapRun, noteSessionProcess, terminateOwnedHost,
   attachEvidence, pidAlive, pidLiveness, livenessValue, processStartStampSync, ATTESTATION_SOURCE,
 } from "../session-guard.mjs";
 import { failureOutcome, isFailureResult, normalizedOutcome, isUnknownOutcome } from "../../dev-loop/outcomes.mjs";
@@ -251,15 +251,42 @@ await at("SIGTERM during execute runs cleanup then exits 143", async () => {
 
 // ---- session-guard unit tests (injected fakes, no real processes) ----
 
+// Issue #434: reap delegates the quit to ae-a8n's AfterEffects.terminate,
+// which needs the launch-provenance record markSession captures from the
+// session's sessionRoot. Tests seed a fake sessionRoot + record; the
+// terminate itself is stubbed via terminateFn (the delegate's own
+// census/permit logic is ae-a8n's contract, covered upstream).
+function seedSessionRoot(dir, { pid = 4242, phase = "ready", executable = "/x.app/Contents/MacOS/After Effects" } = {}) {
+  const sessionRoot = join(dir, "a8n-session");
+  mkdirSync(sessionRoot, { recursive: true });
+  writeFileSync(join(sessionRoot, "launch-provenance.json"), `${JSON.stringify({
+    schema: "a8n.launch-provenance/v1",
+    recordedAt: "2026-01-01T00:00:00.000Z",
+    a8nVersion: "0.7.0",
+    transport: "test",
+    phase,
+    host: { pid, startedAt: 1700000000000, identity: null, executable, platform: "darwin" },
+  }, null, 2)}\n`);
+  return sessionRoot;
+}
+
+const terminatedReport = (over = {}) => ({
+  outcome: "terminated", pid: 4242, method: "graceful",
+  disappearanceProven: true, supervision: "not-proven", phase: null,
+  evidence: [], ...over,
+});
+
 await at("guard: stale owned marker is reapable only with confirm + single candidate", async () => {
   const dir = mkdtempSync(join(tmpdir(), "guard-test-"));
   try {
+    const sessionRoot = seedSessionRoot(dir);
     const { runId } = await beginRun({ dir, sessionKind: "a8n", argv: ["execute", "x"] });
     markSession(dir, runId, {
       kind: "a8n", evidenceLevel: "verified on real host (macOS)",
       meta: {}, ownership: { kind: "owned", evidence: "test" },
       installDir: "/Applications/Adobe After Effects 2027",
       appPath: "/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app",
+      sessionRoot,
       close: async () => {},
     });
     endRun(dir, runId, "close-failed"); // simulate runner died mid-cleanup
@@ -280,23 +307,25 @@ await at("guard: stale owned marker is reapable only with confirm + single candi
     const psOut = "  4242 /Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects\n";
     const exec = async (cmd, args) => {
       if (cmd === "ps" && args[0] === "-axo") return { stdout: psOut };
-      if (cmd === "ps" && args.includes("4242")) return { stdout: "" }; // gone after quit
-      if (cmd === "osascript") return { stdout: "" };
       throw new Error(`unexpected exec ${cmd} ${args}`);
     };
-    const noWait = async () => {};
-    const t0 = Date.now();
     const stampFn = async (pid) => (pid === 4242 ? "stamp-ae" : null);
+    let terminateArgs = null;
+    const terminateFn = async (args) => { terminateArgs = args; return terminatedReport(); };
 
     // no --confirm → refused, names the candidate
-    let v = await reapRun(runId, { dir, confirm: false, aliveFn: dead, stampFn, exec, wait: noWait, now: () => t0 });
+    let v = await reapRun(runId, { dir, confirm: false, aliveFn: dead, stampFn, exec, terminateFn });
     assert.equal(v.verdict, "REFUSED");
     assert.equal(v.reason, "CONFIRM_REQUIRED");
     assert.equal(v.candidate.pid, 4242);
+    assert.equal(terminateArgs, null, "terminate must not run without --confirm");
 
-    // --confirm → graceful quit verified
-    v = await reapRun(runId, { dir, confirm: true, aliveFn: dead, stampFn, exec, wait: noWait, now: () => Date.now() });
+    // --confirm → delegated graceful quit, disappearance proven upstream
+    v = await reapRun(runId, { dir, confirm: true, aliveFn: dead, stampFn, exec, terminateFn });
     assert.equal(v.verdict, "REAPED");
+    assert.equal(v.terminate.outcome, "terminated");
+    assert.equal(v.terminate.disappearanceProven, true);
+    assert.equal(terminateArgs.provenance.host.pid, 4242);
     assert.equal(existsSync(join(dir, `${runId}.json`)), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -1057,16 +1086,21 @@ await at("guard: non-run-* ids can never reach marker paths", async () => {
   }
 });
 
-await at("guard: reap passes the quit target via osascript argv, never interpolated", async () => {
+await at("guard: reap delegates terminate to ae-a8n provenance — never a local osascript", async () => {
   const dir = mkdtempSync(join(tmpdir(), "guard-osa-"));
   try {
-    // A marker-controlled path containing a double quote must reach
-    // osascript as an argv element, never inside a script literal.
+    // Issue #434: the quit is ae-a8n's AfterEffects.terminate, addressed
+    // by the launch-provenance pid — a marker-controlled app path can no
+    // longer reach an AppleScript literal at all. The exec seam throws
+    // on osascript so any regression to a local quit fails loudly.
     const appPath = "/Applications/AE \"quoted\".app";
+    const sessionRoot = seedSessionRoot(dir, {
+      executable: `${appPath}/Contents/MacOS/After Effects`,
+    });
     const { runId } = await beginRun({ dir, sessionKind: "a8n" });
     markSession(dir, runId, {
       kind: "a8n", ownership: { kind: "owned", evidence: "t" },
-      installDir: "/x", appPath,
+      installDir: "/x", appPath, sessionRoot,
     });
     endRun(dir, runId, "close-failed");
     noteSessionProcess(dir, runId, {
@@ -1077,27 +1111,177 @@ await at("guard: reap passes the quit target via osascript argv, never interpola
         ownershipEvidence: "probe answered in owned session",
       },
     });
-    let osaArgs = null;
     const exec = async (cmd, args) => {
+      if (cmd === "osascript") throw new Error("reap must not run osascript directly");
       if (cmd === "ps" && args[0] === "-axo") {
         return { stdout: "  4242 " + appPath + "/Contents/MacOS/After Effects\n" };
       }
-      if (cmd === "ps" && args.includes("4242")) return { stdout: "" };
-      if (cmd === "osascript") { osaArgs = args; return { stdout: "" }; }
-      throw new Error("unexpected exec " + cmd);
+      return { stdout: "" };
     };
+    let terminateArgs = null;
     const v = await reapRun(runId, {
-      dir, confirm: true, aliveFn: () => false, exec, wait: async () => {},
+      dir, confirm: true, aliveFn: () => false, exec,
+      terminateFn: async (args) => { terminateArgs = args; return terminatedReport(); },
     });
     assert.equal(v.verdict, "REAPED");
-    assert.ok(osaArgs, "osascript was not invoked");
-    assert.equal(osaArgs[osaArgs.length - 1], appPath);
-    assert.ok(osaArgs.includes("on run argv"));
-    assert.ok(!osaArgs.some((a) => a.includes("tell application \"" + appPath)),
-      "target was interpolated into a script literal");
+    assert.ok(terminateArgs, "terminate delegate was not invoked");
+    assert.equal(terminateArgs.provenance.host.pid, 4242);
+    assert.equal(terminateArgs.provenance.host.executable, `${appPath}/Contents/MacOS/After Effects`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+await at("guard: reap refuses markers without launch provenance or with a pid mismatch", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "guard-prov-"));
+  try {
+    const psOut = "  4242 /x.app/Contents/MacOS/After Effects\n";
+    const exec = async (cmd, args) => {
+      if (cmd === "ps" && args[0] === "-axo") return { stdout: psOut };
+      return { stdout: "" };
+    };
+    const base = {
+      kind: "a8n", ownership: { kind: "owned", evidence: "t" },
+      installDir: "/x", appPath: "/x.app",
+    };
+    const attest = {
+      aePid: 4242,
+      attestation: {
+        source: ATTESTATION_SOURCE,
+        ownershipKind: "owned",
+        ownershipEvidence: "probe answered in owned session",
+      },
+    };
+    const opts = {
+      dir, confirm: true, aliveFn: () => false, exec,
+      terminateFn: async () => terminatedReport(),
+    };
+
+    // Marker written before #434 (no sessionRoot) → no provenance.
+    const { runId: old } = await beginRun({ dir, sessionKind: "a8n" });
+    markSession(dir, old, { ...base });
+    endRun(dir, old, "close-failed");
+    noteSessionProcess(dir, old, attest);
+    let v = await reapRun(old, opts);
+    assert.equal(v.verdict, "REFUSED");
+    assert.equal(v.reason, "NO_LAUNCH_PROVENANCE");
+
+    // Provenance names a different pid than the attested aePid.
+    const sessionRoot = seedSessionRoot(dir, { pid: 9999 });
+    const { runId: mismatched } = await beginRun({ dir, sessionKind: "a8n" });
+    markSession(dir, mismatched, { ...base, sessionRoot });
+    endRun(dir, mismatched, "close-failed");
+    noteSessionProcess(dir, mismatched, attest);
+    v = await reapRun(mismatched, opts);
+    assert.equal(v.verdict, "REFUSED");
+    assert.equal(v.reason, "PROVENANCE_PID_MISMATCH");
+    assert.equal(v.provenancePid, 9999);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+await at("guard: reap maps survived/unproven terminate reports honestly", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "guard-term-"));
+  try {
+    const sessionRoot = seedSessionRoot(dir);
+    const psOut = "  4242 /x.app/Contents/MacOS/After Effects\n";
+    const exec = async (cmd, args) => {
+      if (cmd === "ps" && args[0] === "-axo") return { stdout: psOut };
+      return { stdout: "" };
+    };
+    const seed = async () => {
+      const { runId } = await beginRun({ dir, sessionKind: "a8n" });
+      markSession(dir, runId, {
+        kind: "a8n", ownership: { kind: "owned", evidence: "t" },
+        installDir: "/x", appPath: "/x.app", sessionRoot,
+      });
+      endRun(dir, runId, "close-failed");
+      noteSessionProcess(dir, runId, {
+        aePid: 4242,
+        attestation: {
+          source: ATTESTATION_SOURCE,
+          ownershipKind: "owned",
+          ownershipEvidence: "probe answered in owned session",
+        },
+      });
+      return runId;
+    };
+    const base = { dir, confirm: true, aliveFn: () => false, exec };
+
+    let runId = await seed();
+    let v = await reapRun(runId, {
+      ...base,
+      terminateFn: async () => terminatedReport({ outcome: "survived", method: "graceful", disappearanceProven: false }),
+    });
+    assert.equal(v.verdict, "QUIT_UNCONFIRMED");
+    assert.ok(existsSync(join(dir, `${runId}.json`)), "marker kept when the host survives");
+
+    runId = await seed();
+    v = await reapRun(runId, {
+      ...base,
+      terminateFn: async () => terminatedReport({ outcome: "unproven", method: "graceful", disappearanceProven: false }),
+    });
+    assert.equal(v.verdict, "TERMINATE_UNPROVEN");
+    assert.ok(existsSync(join(dir, `${runId}.json`)), "marker kept when disappearance is unproven");
+
+    // already-gone is a proven resolution too — the marker closes.
+    runId = await seed();
+    v = await reapRun(runId, {
+      ...base,
+      terminateFn: async () => terminatedReport({ outcome: "already-gone", method: "none", disappearanceProven: true }),
+    });
+    assert.equal(v.verdict, "REAPED");
+    assert.equal(v.terminate.method, "none");
+    assert.equal(existsSync(join(dir, `${runId}.json`)), false);
+
+    // An unresolvable/unsupported ae-a8n build refuses fail-closed —
+    // nothing was signalled and the marker is kept.
+    runId = await seed();
+    const unavailable = new Error("no terminate surface");
+    unavailable.code = "TERMINATE_DELEGATE_UNAVAILABLE";
+    v = await reapRun(runId, { ...base, terminateFn: async () => { throw unavailable; } });
+    assert.equal(v.verdict, "REFUSED");
+    assert.equal(v.reason, "TERMINATE_DELEGATE_UNAVAILABLE");
+    assert.ok(existsSync(join(dir, `${runId}.json`)), "marker kept when the delegate is unavailable");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+await at("guard: terminateOwnedHost wires provenance into a sessionRoot and requires the permit surface", async () => {
+  const provenance = {
+    schema: "a8n.launch-provenance/v1",
+    host: { pid: 4242, startedAt: 1700000000000, executable: "/x.app/Contents/MacOS/After Effects", platform: "darwin" },
+  };
+  let seen = null;
+  let written = null;
+  const aeA8nModule = {
+    TERMINATE_PERMIT: "terminate-owned-host",
+    AfterEffects: {
+      terminate: async (options) => {
+        seen = options;
+        // Read inside the call — the delegate removes the temp
+        // sessionRoot before returning.
+        written = JSON.parse(readFileSync(join(options.sessionRoot, "launch-provenance.json"), "utf8"));
+        return terminatedReport();
+      },
+    },
+  };
+  const report = await terminateOwnedHost({ provenance, aeA8nModule });
+  assert.equal(report.outcome, "terminated");
+  assert.equal(seen.permit, "terminate-owned-host");
+  assert.equal(seen.force, false, "the reaper never escalates to force kill");
+  assert.equal(typeof seen.sessionRoot, "string");
+  assert.equal(written.host.pid, 4242);
+  // The temp sessionRoot is removed after the call.
+  assert.equal(existsSync(seen.sessionRoot), false);
+
+  // A build without the terminate surface fails closed.
+  await assert.rejects(
+    () => terminateOwnedHost({ provenance, aeA8nModule: { AfterEffects: {} } }),
+    (e) => e?.code === "TERMINATE_DELEGATE_UNAVAILABLE",
+  );
 });
 
 // ---- pidLiveness canonical semantics (Issues #253 item 2, #423) ----

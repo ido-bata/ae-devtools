@@ -39,7 +39,10 @@
  *   - ownership.kind !== "owned"  → report only, NEVER quit (attached/unknown
  *     hosts belong to someone else; ae-a8n pendingLaunch stays provenance)
  *   - owned + exactly one AE process under the recorded install dir
- *                               → graceful quit via AppleScript, verified
+ *                               → graceful quit delegated to ae-a8n's
+ *                                 AfterEffects.terminate (#434), verified
+ *                                 by upstream census — never a
+ *                                 marker-interpolated AppleScript
  *
  * This is an experiment-level reaper. The durable adopt/resume contract is
  * ae-a8n #108; GUI/modal classification is ae-a8n #109.
@@ -47,13 +50,16 @@
 import { execFile, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
-  existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync,
+  rmSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 export const GUARD_SCHEMA = "ae-devtools.cli.run-guard/v1";
 /**
@@ -226,6 +232,40 @@ function writableMarker(dir, runId) {
   return marker !== null && marker.status !== "corrupt" ? marker : null;
 }
 
+/**
+ * ae-a8n's launch-provenance record (`a8n.launch-provenance/v1`), copied
+ * into the run marker while the session is still open (Issue #434).
+ * ae-a8n writes it under the session's sessionRoot during launch and
+ * clears it on close; the marker must outlive the sessionRoot (the
+ * opener deletes its workdir), so the record is captured at markSession
+ * time. `AfterEffects.terminate` later re-proves pid+start identity
+ * against a live census — the stored record is evidence input, never
+ * authority by itself.
+ */
+const LAUNCH_PROVENANCE_SCHEMA = "a8n.launch-provenance/v1";
+const LAUNCH_PROVENANCE_FILE = "launch-provenance.json";
+
+function readLaunchProvenance(sessionRoot) {
+  if (typeof sessionRoot !== "string" || sessionRoot.length === 0) return null;
+  let rec;
+  try {
+    rec = JSON.parse(readFileSync(join(sessionRoot, LAUNCH_PROVENANCE_FILE), "utf8"));
+  } catch {
+    return null;
+  }
+  // Records written before ae-a8n#458 carry no `phase`; upstream treats
+  // them as "ready" because they could only be written after the probe.
+  const phase = rec?.phase ?? "ready";
+  if (
+    rec?.schema !== LAUNCH_PROVENANCE_SCHEMA ||
+    (phase !== "spawned" && phase !== "ready") ||
+    !Number.isInteger(rec?.host?.pid)
+  ) {
+    return null;
+  }
+  return rec;
+}
+
 /** Attach session evidence once openSession resolves. */
 export function markSession(dir, runId, session) {
   const marker = writableMarker(dir, runId);
@@ -240,6 +280,8 @@ export function markSession(dir, runId, session) {
     appPath: session.appPath ?? null,
     tracePath: session.tracePath ?? null,
     workdir: session.workdir ?? null,
+    sessionRoot: typeof session.sessionRoot === "string" ? session.sessionRoot : null,
+    launchProvenance: readLaunchProvenance(session.sessionRoot),
   };
   writeMarker(dir, marker);
 }
@@ -465,13 +507,76 @@ export async function findAeProcesses({ appPath, installDir, exec = execFileAsyn
     }));
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/**
+ * Delegate the owned-host terminate to ae-a8n's authorized path
+ * (Issue #434): `AfterEffects.terminate` re-proves the recorded
+ * pid+start identity against a fresh census, applies the sibling/
+ * ambiguity refusals, sends the OS polite request first, and only
+ * reports `terminated` when disappearance is census-proven. The
+ * marker's stored launch-provenance record is written into a fresh
+ * sessionRoot for the call — ae-a8n's own sessionRoot is deleted by
+ * the opener's close() before a stale run can be reaped.
+ *
+ * Graceful-only (`force: false`): the reaper never escalates to
+ * SIGKILL/taskkill /F — a surviving host is reported `survived`, and
+ * force termination stays an explicit human/ae-a8n decision.
+ *
+ * Throws `TERMINATE_DELEGATE_UNAVAILABLE` when no usable ae-a8n build
+ * can be resolved (missing transport dir, unresolvable pin, or a
+ * pre-0.7.0 build without `AfterEffects.terminate`/`TERMINATE_PERMIT`).
+ * Anything else thrown is the terminate operation itself failing.
+ */
+export async function terminateOwnedHost({
+  provenance,
+  aeA8nRoot,
+  aeA8nModule,
+  deadlineMs = 30_000,
+  gracefulTimeoutMs = 10_000,
+} = {}) {
+  let mod = aeA8nModule ?? null;
+  if (mod === null) {
+    const resolverPath = join(HERE, "..", "a8n-transport", "resolver.mjs");
+    if (!existsSync(resolverPath)) {
+      const e = new Error("a8n-transport/resolver.mjs is not present on this checkout");
+      e.code = "TERMINATE_DELEGATE_UNAVAILABLE";
+      throw e;
+    }
+    ({ mod } = await import(pathToFileURL(resolverPath).href)
+      .then((m) => m.resolveAeA8n({ aeA8nRoot })));
+  }
+  const AfterEffects = mod?.AfterEffects;
+  const permit = mod?.TERMINATE_PERMIT;
+  if (typeof AfterEffects?.terminate !== "function" || permit !== "terminate-owned-host") {
+    const e = new Error(
+      "resolved ae-a8n build does not provide AfterEffects.terminate + TERMINATE_PERMIT (requires ae-a8n >= 0.7.0)",
+    );
+    e.code = "TERMINATE_DELEGATE_UNAVAILABLE";
+    throw e;
+  }
+  const root = mkdtempSync(join(tmpdir(), "ae-devtools-reap-"));
+  try {
+    writeFileSync(
+      join(root, LAUNCH_PROVENANCE_FILE),
+      `${JSON.stringify(provenance, null, 2)}\n`,
+      "utf8",
+    );
+    return await AfterEffects.terminate({
+      sessionRoot: root,
+      permit,
+      force: false,
+      deadlineMs,
+      gracefulTimeoutMs,
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
 
 /**
  * Attempt recovery for ONE stale run. Returns a verdict object; never
  * throws for policy refusals. Only an owned session with a resolvable app
- * path and exactly one live AE process is quit — via graceful AppleScript
- * `quit`, never SIGKILL.
+ * path and exactly one live AE process is quit — via ae-a8n's
+ * AfterEffects.terminate graceful path, disappearance proven by census.
  */
 export async function reapRun(runId, {
   dir = RUNS_DIR,
@@ -479,8 +584,11 @@ export async function reapRun(runId, {
   aliveFn = pidLiveness,
   stampFn = processStartStamp,
   exec = execFileAsync,
-  now = () => Date.now(),
-  wait = sleep,
+  aeA8nRoot,
+  aeA8nModule,
+  terminateFn = terminateOwnedHost,
+  terminateDeadlineMs,
+  terminateGracefulMs,
 } = {}) {
   // A non-canonical runId can never name one of our markers — refuse
   // before markerPath joins it into a filesystem path (Issue #227).
@@ -613,6 +721,27 @@ export async function reapRun(runId, {
       };
     }
   }
+  // The marker must carry ae-a8n's launch-provenance record captured at
+  // markSession time — markers written before Issue #434 (or by
+  // surfaces whose sessionRoot was already gone) have none and cannot
+  // delegate; they are refused, never fallen back to a local quit.
+  const provenance = marker.session?.launchProvenance ?? null;
+  if (provenance === null) {
+    return {
+      runId, verdict: "REFUSED", reason: "NO_LAUNCH_PROVENANCE",
+      candidate: candidates[0],
+      note: "marker has no ae-a8n launch-provenance record — the terminate delegate cannot prove which process this run spawned; resolve manually or via ae-a8n rebuild",
+    };
+  }
+  if (provenance.host?.pid !== proc.aePid) {
+    return {
+      runId, verdict: "REFUSED", reason: "PROVENANCE_PID_MISMATCH",
+      candidate: candidates[0],
+      attestedPid: proc.aePid,
+      provenancePid: provenance.host?.pid ?? null,
+      note: "launch provenance names a different pid than the attested aePid — refusing to signal an unproven target",
+    };
+  }
   if (!confirm) {
     return {
       runId, verdict: "REFUSED", reason: "CONFIRM_REQUIRED",
@@ -621,34 +750,52 @@ export async function reapRun(runId, {
     };
   }
 
-  const target = appPath ?? `${installDir.replace(/\/$/, "")}.app`;
+  let report;
   try {
-    // Pass the target via argv — never interpolate a marker-controlled
-    // path into an AppleScript string literal (Issue #227).
-    await exec("osascript", [
-      "-e", "on run argv",
-      "-e", "tell application (item 1 of argv) to quit",
-      "-e", "end run",
-      target,
-    ], { timeout: 30_000 });
+    report = await terminateFn({
+      provenance,
+      aeA8nRoot,
+      aeA8nModule,
+      deadlineMs: terminateDeadlineMs,
+      gracefulTimeoutMs: terminateGracefulMs,
+    });
   } catch (e) {
+    if (e?.code === "TERMINATE_DELEGATE_UNAVAILABLE") {
+      return {
+        runId, verdict: "REFUSED", reason: "TERMINATE_DELEGATE_UNAVAILABLE",
+        candidate: candidates[0],
+        message: String(e?.message ?? e),
+        note: "no usable ae-a8n build provides AfterEffects.terminate — nothing was signalled",
+      };
+    }
     return { runId, verdict: "QUIT_FAILED", candidate: candidates[0], message: String(e?.message ?? e) };
   }
 
-  // Verify: the process must actually leave. Poll up to ~20s; only an
-  // empty `ps -p` answer counts as gone — a failed scan proves nothing.
-  const deadline = now() + 20_000;
-  let gone = false;
-  while (now() < deadline && !gone) {
-    await wait(1_000);
-    try {
-      const { stdout } = await exec("ps", ["-p", String(candidates[0].pid), "-o", "pid="], { timeout: 5_000 });
-      gone = (stdout ?? "").trim() === "";
-    } catch { /* scan failure is not proof of exit */ }
+  // The delegate's report is the audit: `terminated`/`already-gone` both
+  // mean the recorded host is proven gone; `survived` and `unproven`
+  // are honest non-answers, never claimed dead.
+  if (report?.outcome === "terminated" || report?.outcome === "already-gone") {
+    endRun(dir, runId, "closed");
+    return {
+      runId, verdict: "REAPED", candidate: candidates[0],
+      terminate: {
+        outcome: report.outcome,
+        method: report.method ?? null,
+        disappearanceProven: report.disappearanceProven === true,
+        supervision: report.supervision ?? null,
+      },
+    };
   }
-  if (!gone) {
-    return { runId, verdict: "QUIT_UNCONFIRMED", candidate: candidates[0] };
+  if (report?.outcome === "survived") {
+    return {
+      runId, verdict: "QUIT_UNCONFIRMED", candidate: candidates[0],
+      terminate: { outcome: "survived", method: report.method ?? null },
+      note: "the owned host outlived the bounded graceful wait and was left running — inspect it or terminate explicitly via ae-a8n",
+    };
   }
-  endRun(dir, runId, "closed");
-  return { runId, verdict: "REAPED", candidate: candidates[0] };
+  return {
+    runId, verdict: "TERMINATE_UNPROVEN", candidate: candidates[0],
+    terminate: { outcome: report?.outcome ?? "unknown" },
+    note: "disappearance could not be proven (unreadable census or environment drift) — the marker is kept and nothing is claimed dead",
+  };
 }

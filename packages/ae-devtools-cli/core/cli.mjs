@@ -340,7 +340,11 @@ async function main() {
         emit({ schema: "ae-devtools.cli.error/v1", code: "USAGE", message: "usage: reap <runId> [--confirm]" });
         return 2;
       }
-      const verdict = await reapRun(runId, { dir: RUNS_DIR, confirm: flags.confirm === true });
+      const verdict = await reapRun(runId, {
+        dir: RUNS_DIR,
+        confirm: flags.confirm === true,
+        aeA8nRoot: typeof flags["ae-a8n-root"] === "string" ? flags["ae-a8n-root"] : undefined,
+      });
       emit({ schema: "ae-devtools.cli.reap/v1", ...verdict });
       return verdict.verdict === "REAPED" || verdict.verdict === "CLEAN" ? 0 : 1;
     }
