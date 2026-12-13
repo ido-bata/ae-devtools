@@ -270,6 +270,15 @@ known_issues
 - WIP / recursion / cost budget を Supervisor が所有
 - 同一 ticket branch へ複数 generation が同時 push する運用を禁止
 
+### Native debug admission（必須）
+
+実機 After Effects の launch / attach / native GUI debug・検証 route は `debug-execution` Skill（hard-timeout contract）に従う。等価な CLI/API/headless を優先し、native GUI は qualified backend のみ。
+
+- 全実機入口は `dev-loop/session-open.mjs` の単一境界を通る。`a8n` / `a8n-attached` kind は launch 前に `core/debug-admission.mjs` が `debug-routes.json` を ae-a8n の RouteGate（`dist/admission/`、release-0-8.0+ または `--ae-a8n-root` checkout）で評価する。未資格 route・gate 不在は **launch 前に BLOCKED**（fail-closed）。
+- route record・入口一覧・deny fixture・未資格 route の現状は [`docs/debug-execution.md`](docs/debug-execution.md) と [`packages/ae-devtools-cli/debug-routes.json`](packages/ae-devtools-cli/debug-routes.json) が正本。
+- 非標準 GUI・生 OS 入力・activation・clipboard・権限付与は、方法・対象・時間・scope を限定した現在の interaction に対する明示認可が必要。過去の証跡・release gate・製品 permit は認可の代替にならない。
+- 独立 deadline enforcer・非逸脱 containment・zero residual の独立確認は ae-a8n admission に委譲し、この repo で独自の GUI injection / daemon / timeout 機構を重複実装しない。
+
 ## 14. recovery model
 
 AI agent recovery は「同じ conversation を resume できること」に依存させない。native session / thread / subagent resume は **高速経路** として利用してよいが、**canonical path は fresh agent が durable project state から reconstruct すること**。

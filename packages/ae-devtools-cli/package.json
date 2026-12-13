@@ -52,7 +52,8 @@
     "scripts/testkit.mjs",
     "scripts/check-syntax.mjs",
     "jsx-toolchain/real-run.mjs",
-    "conformance"
+    "conformance",
+    "debug-routes.json"
   ],
   "scripts": {
     "test": "node scripts/check-syntax.mjs && node core/tests/run.mjs && node dev-loop/tests/run.mjs && node trusted-execution/tests/run.mjs && node scripting-adapters/tests/run.mjs && node a8n-transport/tests/run.mjs && node mcp-server/tests/run.mjs && node recovery-orchestrator/tests/run.mjs && node diagnostics/tests/run.mjs && node jsx-toolchain/run-tests.mjs && node cep-extension/tests/run.mjs && node agent-loop/tests/run.mjs && node vscode-extension/tests/run.mjs && node vscode-debugger/tests/run.mjs && node eval/tests/run.mjs",

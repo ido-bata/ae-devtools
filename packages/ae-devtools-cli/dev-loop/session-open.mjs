@@ -23,6 +23,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { openFakeSession } from "../core/fake-session.mjs";
+import { admitSessionRoute, SESSION_ROUTE_BY_KIND } from "../core/debug-admission.mjs";
 import { createGuiPanel } from "./gui/panel.mjs";
 import { createGuiWorkspace } from "./gui/workspace.mjs";
 import { createGuiEvidence } from "./gui/evidence.mjs";
@@ -43,6 +44,12 @@ const EXP = join(HERE, "..");
  *   `projectFile` is an a8n-attached-only open-project identity pin —
  *   the session refuses when the attached AE has a different (or no)
  *   project file open.
+ *   `admissionGate` is a debug-admission override for tests/embedding
+ *   ({admit(routeId, owner)}); production callers never pass it. Real-
+ *   host kinds (a8n, a8n-attached) are admitted through the execution
+ *   boundary BEFORE any transport import or launch (Issue #471) — an
+ *   unqualified route or a missing ae-a8n gate throws
+ *   DebugAdmissionError and no AE process is ever started.
  * @returns {Promise<object>} session shaped
  *   { kind, evidenceLevel, runner, pin, close, meta, slice, policy } —
  *   `slice` is the raw slice-session result (a8n kinds) or null (fake);
@@ -65,6 +72,10 @@ export async function openSession(kind = "fake", options = {}) {
     };
   }
   if (kind === "a8n-attached") {
+    await admitSessionRoute(SESSION_ROUTE_BY_KIND[kind], {
+      aeA8nRoot: typeof options.aeA8nRoot === "string" ? options.aeA8nRoot : undefined,
+      admissionGate: options.admissionGate,
+    });
     const tdir = join(EXP, "a8n-transport", "attached-session.mjs");
     if (!existsSync(tdir)) {
       const e = new Error(
@@ -142,6 +153,10 @@ export async function openSession(kind = "fake", options = {}) {
     };
   }
   if (kind === "a8n") {
+    await admitSessionRoute(SESSION_ROUTE_BY_KIND[kind], {
+      aeA8nRoot: typeof options.aeA8nRoot === "string" ? options.aeA8nRoot : undefined,
+      admissionGate: options.admissionGate,
+    });
     const tdir = join(EXP, "a8n-transport", "session.mjs");
     if (!existsSync(tdir)) {
       const e = new Error(
